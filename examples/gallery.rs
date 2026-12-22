@@ -86,7 +86,7 @@ impl Gallery {
             ]))
     }
 
-    fn controls(&self) -> Div {
+    fn controls(&self, search_focused: bool) -> Div {
         let p = &self.palette;
         let button = |id: &'static str| Button::new(id).palette(p);
         let vaults = [(0, "All".into()), (1, "Home".into()), (2, "Work".into())];
@@ -123,7 +123,11 @@ impl Gallery {
                     .into_any_element(),
             ]))
             .child(overline(p, "Field, options, switches"))
-            .child(Input::new(&self.search).well(p, false).rounded(dp(6.)))
+            .child(
+                Input::new(&self.search)
+                    .well(p, search_focused)
+                    .rounded(dp(6.)),
+            )
             .child(row([
                 segmented("vaults", p, vaults, 0, |_, _, _| {}).into_any_element(),
                 Switch::new("on")
@@ -254,7 +258,7 @@ impl Render for Gallery {
                     .child(self.unlock(focused))
                     .child(settings),
             )
-            .child(self.controls())
+            .child(self.controls(self.search.focus_handle(cx).is_focused(window)))
             .child(
                 column()
                     .w(dp(280.))
@@ -291,9 +295,11 @@ fn draw(
     path: &str,
     (palette, background): (Palette, Hsla),
 ) -> anyhow::Result<()> {
-    let window = cx.open_window(size(px(1390.), px(500.)), |window, cx| {
+    let mut fields = None;
+    let window = cx.open_window(size(px(1390.), px(575.)), |window, cx| {
         let search = cx.new(|cx| InputState::new(window, cx).placeholder("Search"));
         let pin = cx.new(|cx| TextInput::new(cx, "Enter PIN", &palette));
+        fields = Some((pin.focus_handle(cx), search.focus_handle(cx)));
         let mut loading = widgets::LoadingLine::patient(Duration::ZERO);
         loading.update(true);
         let gallery = cx.new(|_| Gallery {
@@ -354,6 +360,14 @@ fn draw(
         window.dispatch_keystroke(Keystroke::parse("tab").expect("a key"), cx);
     })?;
     shoot(cx, "-focus")?;
+    let (pin, search) = fields.expect("gallery fields");
+    for (handle, name) in [(pin, "-pin"), (search, "-search")] {
+        cx.update_window(window.into(), |_, window, cx| {
+            handle.focus(window, cx);
+            assert!(handle.is_focused(window));
+        })?;
+        shoot(cx, name)?;
+    }
     let segment = point(px(585.), px(400.));
     send(
         cx,
