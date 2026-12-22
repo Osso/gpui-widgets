@@ -408,7 +408,8 @@ pub fn glyph(key: &str) -> String {
             ];
             let mut parts: Vec<String> = held
                 .into_iter()
-                .filter_map(|(held, name)| held.then(|| name.to_owned()))
+                .filter(|(held, _)| *held)
+                .map(|(_, name)| name.to_owned())
                 .collect();
             parts.push(key_name(&step.key));
             parts.join("+")
