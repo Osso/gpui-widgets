@@ -2859,7 +2859,10 @@ dependencies = [
  "gpui-kit",
  "gpui_renderer_wgpu",
  "pi-theme",
+ "serde",
+ "serde_json",
  "smallvec",
+ "tempfile",
  "unicode-segmentation",
 ]
 

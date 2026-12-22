@@ -50,6 +50,30 @@ Metal tones are worked out from the palette. Tests hold these rules for amber an
 - Register `input::bind_keys(cx)` once or include `input::bindings()` in your own key map. Put `input::TextInput::new(cx, hint, &p)` inside a `.well(&p, focused)` container. Keep `muted` and `accent` current when changing themes.
 - Call `set_reduced_motion` on the UI thread when the desktop setting changes. `glide` documents drag sources, slots, drop listeners and the window layer.
 
+## Settings
+
+Every app shows the same settings: `settings_panel` (pages beside their content), `highlight_row`, `interface_size_row` and `ShortcutsPage`. The app keeps and applies the highlight and the size, and adds its own rows (`group`, `row`) and pages.
+
+```rust
+gpui_widgets::input::bind_keys(cx);
+Shortcuts::new(vec![Shortcut {
+    id: "lock",             // its name in the file: never change it
+    group: "Vault".into(),
+    label: "Lock".into(),
+    defaults: &["ctrl-l"],  // "g i" is two steps
+    contexts: &["Vault"],   // none: anywhere
+    action: || Box::new(Lock),
+}])
+.fixed(vec![FixedKey { key: "ctrl-q", group: "App".into(), label: "Quit".into() }])
+.install(config_dir.join("shortcuts.json"), cx)?;
+```
+
+- `install` binds the keys, so remove the app's own `KeyBinding`s for those actions. It leaves all other bindings alone; bind those first.
+- Show keys with `shortcuts::hint("lock", cx)`, never as fixed text.
+- `install` returns an error for a file it cannot read, with the defaults bound; show it. The file is then never written over.
+- A key the user picks that types something does not run in text fields. If the app has text fields of its own, name their key contexts with `.inputs(..)`.
+- `cargo run --example settings -- <directory>` draws the pages.
+
 ## Look at it
 
 ```sh

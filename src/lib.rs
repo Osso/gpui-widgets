@@ -31,6 +31,9 @@ use interaction::reduces_motion;
 pub use interaction::{OwnPress, Press, keyboard_focus, set_keyboard_focus, set_reduced_motion};
 mod metal;
 mod palette;
+mod settings;
+pub mod shortcuts;
+mod shortcuts_page;
 mod text;
 pub mod tooltip;
 
@@ -39,6 +42,10 @@ pub use color::{contrast, mix, readable};
 pub use controls::{Switch, list_row, segmented};
 pub use metal::{Look, Metal, Tone, key_fill};
 pub use palette::Palette;
+pub use settings::{
+    Highlight, INTERFACE_SIZES, SettingsPage, highlight_row, interface_size_row, settings_panel,
+};
+pub use shortcuts_page::ShortcutsPage;
 pub use text::{engraved, kbd, meta, mono, overline, pill};
 
 use gpui_kit::{Rems, rems};
