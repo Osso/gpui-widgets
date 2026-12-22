@@ -181,7 +181,15 @@ fn segment(id: ElementId, p: &Palette, label: SharedString, on: bool) -> BaseBut
 }
 
 /// A selectable list or sidebar row; the caller sets its height and content.
-pub fn list_row(id: impl Into<ElementId>, p: &Palette, selected: bool) -> Stateful<Div> {
+///
+/// `label` names the row for accessibility. Its role is a list option; set another with
+/// `.role(..)` where the row is a link, a tab or a button.
+pub fn list_row(
+    id: impl Into<ElementId>,
+    p: &Palette,
+    label: impl Into<SharedString>,
+    selected: bool,
+) -> Stateful<Div> {
     let hover = p.hover;
     div()
         .id(id)
@@ -190,6 +198,8 @@ pub fn list_row(id: impl Into<ElementId>, p: &Palette, selected: bool) -> Statef
         .rounded(dp(6.))
         .border_1()
         .border_color(gpui_kit::transparent_black())
+        .role(Role::ListBoxOption)
+        .aria_label(label)
         .aria_selected(selected)
         .when(selected, |row| row.selected_bar(p))
         .when(!selected, |row| row.hover(move |style| style.bg(hover)))

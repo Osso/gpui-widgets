@@ -170,8 +170,7 @@ impl Gallery {
                     .relative()
                     .child(widgets::avatar_ring(32.))
                     .into_any_element(),
-                widgets::icon_button(p, "alert")
-                    .id("alerts")
+                widgets::icon_button(p, "alerts", "alert", "Show alerts")
                     .press(p)
                     .into_any_element(),
                 spin.into_any_element(),
@@ -211,7 +210,7 @@ impl Gallery {
             .w(dp(280.))
             .p(dp(8.))
             .children(items.into_iter().enumerate().map(|(index, (name, vault))| {
-                list_row(("item", index), p, index == 1)
+                list_row(("item", index), p, name, index == 1)
                     .h(dp(38.))
                     .px(dp(10.))
                     .justify_between()

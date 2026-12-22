@@ -1,5 +1,8 @@
 use crate::{OwnPress, Palette, dp, mono};
-use gpui_kit::{Div, FontWeight, Hsla, SharedString, Svg, div, prelude::*, svg, white};
+use gpui_kit::{
+    Div, ElementId, FontWeight, Hsla, Role, SharedString, Stateful, Svg, div, prelude::*, svg,
+    white,
+};
 /// The library's own icons ("icons/key-up.svg"), for the app's `AssetSource` to answer
 /// with where it has no file of that name.
 pub fn icon_asset(path: &str) -> Option<&'static [u8]> {
@@ -162,15 +165,32 @@ pub fn avatar_ring(size: f32) -> Div {
 }
 /// A square icon button. On hover the background lights up and the icon brightens; give it
 /// an id and `.press(t)` for the pressed state.
-pub fn icon_button(t: &Palette, name: &str) -> Div {
-    icon_button_nudged(t, name, 0., 0.)
+///
+/// `label` names the button for accessibility: say what a press does.
+pub fn icon_button(
+    t: &Palette,
+    id: impl Into<ElementId>,
+    name: &str,
+    label: impl Into<SharedString>,
+) -> Stateful<Div> {
+    icon_button_nudged(t, id, name, label, 0., 0.)
 }
 
 /// `icon_button` with its glyph moved by `dx`, `dy` points in the box, for a glyph whose
 /// weight is off its middle (the send plane's tip pulls it up and right).
-pub fn icon_button_nudged(t: &Palette, name: &str, dx: f32, dy: f32) -> Div {
+pub fn icon_button_nudged(
+    t: &Palette,
+    id: impl Into<ElementId>,
+    name: &str,
+    label: impl Into<SharedString>,
+    dx: f32,
+    dy: f32,
+) -> Stateful<Div> {
     let (hover, bright) = (t.hover, t.text);
     div()
+        .id(id)
+        .role(Role::Button)
+        .aria_label(label)
         .group("icon-button")
         .flex()
         .flex_none()

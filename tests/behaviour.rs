@@ -7,7 +7,8 @@ use gpui_kit::{
     VisualTestContext, Window, div, point, px,
 };
 use gpui_widgets::{
-    Button, Palette, SettingsPage, SettingsPanel, Switch, highlight_row, segmented,
+    Button, Palette, SettingsPage, SettingsPanel, Switch, highlight_row, icon_button, list_row,
+    segmented,
 };
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -259,6 +260,32 @@ fn settings_say_which_page_and_highlight_are_picked(cx: &mut TestAppContext) {
         for (name, first) in [("settings-page", true), ("highlight", false)] {
             assert_eq!(picked(name, 0), Some(first), "{name}");
             assert_eq!(picked(name, 1), Some(!first), "{name}");
+        }
+    });
+}
+
+#[gpui_kit::test]
+fn rows_and_icon_buttons_report_a_role_and_a_name(cx: &mut TestAppContext) {
+    use gpui_kit::{Role, StatefulInteractiveElement as _};
+    let (_, cx) = show(cx, |_, cx| {
+        let p = Palette::of(cx);
+        div()
+            .child(icon_button(&p, "star", "star", "Add star").on_click(|_, _, _| {}))
+            .child(list_row("inbox", &p, "Inbox", true).on_click(|_, _, _| {}))
+            .child(list_row("home", &p, "Home", false).role(Role::Link))
+            .into_any_element()
+    });
+    cx.update(|window, _| {
+        for (id, role, label, selected) in [
+            ("star", Role::Button, "Add star", None),
+            ("inbox", Role::ListBoxOption, "Inbox", Some(true)),
+            ("home", Role::Link, "Home", Some(false)),
+        ] {
+            let item =
+                gpui_kit::base::test_support::find(window, &[], &id.into()).expect("rendered item");
+            assert_eq!(item.role(), Some(role), "{id}");
+            assert_eq!(item.label(), Some(label), "{id}");
+            assert_eq!(item.selected(), selected, "{id}");
         }
     });
 }
