@@ -32,6 +32,15 @@ Metal tones are worked out from the palette. Tests hold these rules for amber an
 - gpui-component's own `Button` loses a gradient on hover. Use this crate's `Button`.
 - Focus moves with Tab only inside gpui-kit's `Root`.
 
+## Coming from gpui-component's `Button`
+
+| There | Here |
+|---|---|
+| `.with_size(Size::XSmall)`, `Small`, `Large` | `.xsmall()`, `.small()`, `.large()` |
+| `.with_size(Size::Medium)` | nothing: the default |
+| `.outline()` | nothing: a neutral key has an edge |
+| `.primary()`, `.danger()`, `.ghost()`, `.selected(..)`, `.disabled(..)`, `.tooltip(..)`, `.dropdown_caret(..)`, `.dropdown_menu(..)` | the same |
+
 ## Look at it
 
 ```sh
