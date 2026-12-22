@@ -134,6 +134,57 @@ fn button_tracks_hover_and_exposes_expansion(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn pointer_actions_keep_the_input_focused(cx: &mut TestAppContext) {
+    use gpui_kit::{
+        Focusable as _,
+        component::input::{Input, InputState},
+    };
+    cx.update(gpui_kit::init);
+    let log = Log::default();
+    let record = log.clone();
+    let mut field = None;
+    let (_, cx) = cx.add_window_view(|window, cx| {
+        let input = cx.new(|cx| InputState::new(window, cx));
+        field = Some(input.focus_handle(cx));
+        let host = cx.new(|_| {
+            Host(Box::new(move |cx| {
+                let buttons = record.clone();
+                let picks = record.clone();
+                div()
+                    .flex()
+                    .child(
+                        Button::new("save")
+                            .label("Save")
+                            .w(px(80.))
+                            .on_click(move |_, _, _| buttons.borrow_mut().push("save".into())),
+                    )
+                    .child(
+                        segmented(
+                            "choices",
+                            &Palette::of(cx),
+                            [(0, "A".into()), (1, "B".into())],
+                            0,
+                            move |n, _, _| picks.borrow_mut().push(n.to_string()),
+                        )
+                        .w(px(160.)),
+                    )
+                    .child(div().w(px(120.)).child(Input::new(&input)))
+                    .into_any_element()
+            }))
+        });
+        Root::new(host, window, cx)
+    });
+    let field = field.unwrap();
+    cx.update(|window, cx| field.focus(window, cx));
+    cx.run_until_parked();
+    for x in [20., 200.] {
+        click(cx, x);
+        cx.update(|window, _| assert!(field.is_focused(window), "click at {x}"));
+    }
+    assert_eq!(*log.borrow(), ["save", "1"]);
+}
+
+#[gpui_kit::test]
 fn a_disabled_button_answers_nothing(cx: &mut TestAppContext) {
     let (log, cx) = show(cx, |log, _| save_button(log, true));
     click(cx, 20.);

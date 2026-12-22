@@ -234,11 +234,38 @@ fn draw(
         }),
     )?;
     shoot(cx, "-press")?;
-    // Tab from the pressed button: the focus ring goes to the next one.
+    // The pointer does not move focus. Tab uses the Root's focus order.
     cx.update_window(window.into(), |_, window, cx| {
         window.dispatch_keystroke(Keystroke::parse("tab").expect("a key"), cx);
     })?;
     shoot(cx, "-focus")?;
+    send(
+        cx,
+        PlatformInput::MouseUp(MouseUpEvent {
+            button: MouseButton::Left,
+            position: hover,
+            click_count: 1,
+            ..Default::default()
+        }),
+    )?;
+    let segment = point(px(585.), px(400.));
+    send(
+        cx,
+        PlatformInput::MouseMove(MouseMoveEvent {
+            position: segment,
+            ..Default::default()
+        }),
+    )?;
+    send(
+        cx,
+        PlatformInput::MouseDown(MouseDownEvent {
+            button: MouseButton::Left,
+            position: segment,
+            click_count: 1,
+            ..Default::default()
+        }),
+    )?;
+    shoot(cx, "-segment-press")?;
     Ok(())
 }
 

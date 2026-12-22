@@ -273,6 +273,7 @@ impl RenderOnce for Button {
                 }
             })
             .when(disabled, |button| button.opacity(0.45))
+            .on_any_mouse_down(|_, window, _| window.prevent_default())
             .when_some(name, |button, name| button.accessibility_label(name))
             .when_some(description, |button, text| button.aria_description(text))
             .when_some(tip, |button, tip| button.tooltip(tip))

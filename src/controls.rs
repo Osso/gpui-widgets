@@ -136,6 +136,7 @@ pub fn segmented<T: Copy + PartialEq + 'static>(
 
 fn segment(id: ElementId, p: &Palette, label: SharedString, on: bool) -> BaseButton {
     let (hover, around) = (p.hover, ring(p));
+    let pressed = p.clone();
     BaseButton::new(id)
         .role(Role::RadioButton)
         .accessibility_label(label.clone())
@@ -155,6 +156,8 @@ fn segment(id: ElementId, p: &Palette, label: SharedString, on: bool) -> BaseBut
         .text_color(if on { p.text } else { p.text_secondary })
         .when(on, |option| option.key(p, Tone::Neutral, Look::Rest))
         .when(!on, |option| option.hover(move |style| style.bg(hover)))
+        .active(move |style| style.key(&pressed, Tone::Neutral, Look::Pressed))
+        .on_any_mouse_down(|_, window, _| window.prevent_default())
         .focus_visible(move |style| style.shadow(vec![around]))
         .child(label)
 }
