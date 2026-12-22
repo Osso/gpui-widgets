@@ -9,7 +9,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     AnyElement, App, FocusHandle, FontWeight, Hsla, InteractiveElement as _, IntoElement,
     ParentElement, Pixels, RenderOnce, Role, ScrollHandle, SharedString,
-    StatefulInteractiveElement as _, Styled as _, Window, div, transparent_black,
+    StatefulInteractiveElement as _, Styled as _, Window, div, relative, transparent_black,
 };
 use serde::{Deserialize, Serialize};
 
@@ -225,6 +225,8 @@ fn page_button<T>(p: &Palette, index: usize, page: SettingsPage<T>, on: bool) ->
         .border_1()
         .border_color(transparent_black())
         .text_size(dp(14.))
+        // The base button's own line is only as tall as the text, and the label is clipped to it.
+        .line_height(relative(1.25))
         .text_color(if on { p.text } else { p.text_secondary })
         .when(on, |button| {
             button.selected_bar(p).font_weight(FontWeight::MEDIUM)
