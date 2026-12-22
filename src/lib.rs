@@ -12,6 +12,8 @@
 mod button;
 mod color;
 mod controls;
+mod dialog;
+pub use dialog::{ButtonKind, dialog_buttons, glow, glow_hovered};
 mod feedback;
 pub use feedback::{
     LoadingLine, ai_dots, bar_fill, callout, error_callout, progress_bar, sentence, warning_callout,
@@ -32,7 +34,7 @@ mod palette;
 mod text;
 pub mod tooltip;
 
-pub use button::{Button, Size};
+pub use button::{Button, Size, button};
 pub use color::{contrast, mix, readable};
 pub use controls::{Switch, list_row, segmented};
 pub use metal::{Look, Metal, Tone, key_fill};

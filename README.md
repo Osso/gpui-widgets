@@ -41,6 +41,13 @@ Metal tones are worked out from the palette. Tests hold these rules for amber an
 | `.outline()` | nothing: a neutral key has an edge |
 | `.primary()`, `.danger()`, `.ghost()`, `.selected(..)`, `.disabled(..)`, `.tooltip(..)`, `.dropdown_caret(..)`, `.dropdown_menu(..)` | the same |
 
+## Custom views
+
+- For buttons that must remain a `Div` for the caller's `.id()` and event handlers, use `button(&p, ButtonKind::Secondary, "Close", Some("esc"))`. It shares the face and sizing of `Button`. For an eased primary, call `glow(&p, button.id(id), id, true)`.
+- `icon` loads `icons/<name>.svg` from the app's `AssetSource`. Include `assets/icons/` from this repository there for `kbd` (key symbols) and callouts (`alert`). Supply any other named icons in the same directory. `shown` converts Mac modifier notation to PC key names off macOS.
+- Register `input::bind_keys(cx)` once or include `input::bindings()` in your own key map. Put `input::TextInput::new(cx, hint, &p)` inside a `.well(&p, focused)` container. Keep `muted` and `accent` current when changing themes.
+- Call `set_reduced_motion` on the UI thread when the desktop setting changes. `glide` documents drag sources, slots, drop listeners and the window layer.
+
 ## Look at it
 
 ```sh
@@ -49,4 +56,4 @@ cargo run --example gallery -- /tmp/gallery
 
 draws every widget off screen: dark and light, amber and blue, with a button hovered, pressed and focused.
 
-MIT.
+MIT, including code derived from Nimbra by Luan Gjokaj (see LICENSE). `src/input.rs` adapts GPUI's Apache-2.0 input example (see LICENSE-APACHE).

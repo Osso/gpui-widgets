@@ -10,7 +10,7 @@ use gpui_kit::{
 use smallvec::SmallVec;
 
 use crate::metal::{key_text, ring};
-use crate::{Look, Metal as _, Palette, Tone, dp, tooltip};
+use crate::{ButtonKind, Look, Metal as _, OwnPress as _, Palette, Tone, dp, kbd, tooltip};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Size {
@@ -218,26 +218,90 @@ impl Disableable for Button {
     }
 }
 
-/// The colours and states of a button, metal or ghost.
-fn faced(base: BaseButton, p: &Palette, tone: Tone, ghost: bool) -> BaseButton {
-    let held = base.is_selected();
-    let (hovered, pressed, focused) = (p.clone(), p.clone(), p.clone());
+/// A button face for views that supply their own id and interaction handlers.
+pub fn button(p: &Palette, kind: ButtonKind, label: &str, key: Option<&str>) -> gpui_kit::Div {
+    let tone = if matches!(kind, ButtonKind::Primary) {
+        Tone::Accent
+    } else {
+        Tone::Neutral
+    };
+    faced(
+        div(),
+        p,
+        tone,
+        matches!(kind, ButtonKind::Ghost),
+        false,
+        Size::Medium,
+        false,
+    )
+    .cursor_pointer()
+    .own_press()
+    .child(button_label(label.to_owned().into()))
+    .children(key.map(|key| kbd(p, key)))
+}
+
+fn button_label(label: SharedString) -> gpui_kit::Div {
+    div().min_w_0().truncate().child(label)
+}
+
+fn faced<E: InteractiveElement + Styled>(
+    base: E,
+    p: &Palette,
+    tone: Tone,
+    ghost: bool,
+    held: bool,
+    size: Size,
+    icon_only: bool,
+) -> E {
+    let (height, padding, text, radius) = size.metrics();
+    let base = base
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .gap(dp(6.))
+        .h(dp(height))
+        .rounded(dp(radius))
+        .text_size(dp(text))
+        .line_height(relative(1.25))
+        .font_weight(FontWeight::MEDIUM)
+        .whitespace_nowrap()
+        .map(|button| {
+            if icon_only {
+                button.w(dp(height))
+            } else {
+                button.px(dp(padding))
+            }
+        });
+    let hovered = p.clone();
     if ghost {
         return base
             .text_color(p.text_secondary)
             .when(held, |button| button.bg(p.border))
-            .hover(move |style| style.bg(hovered.hover).text_color(hovered.text))
-            .active(move |style| style.bg(pressed.border))
-            .focus_visible(move |style| style.shadow(vec![ring(&focused)]));
+            .hover(move |style| style.bg(hovered.hover).text_color(hovered.text));
     }
     let look = if held { Look::Pressed } else { Look::Rest };
     base.text_color(key_text(p, tone))
         .key(p, tone, look)
-        .when(!held, |button| {
+        .when(!held && tone != Tone::Accent, |button| {
             button.hover(move |style| style.key(&hovered, tone, Look::Hover))
         })
-        .active(move |style| style.key(&pressed, tone, Look::Pressed))
-        .focus_visible(move |style| style.key_focused(&focused, tone))
+}
+
+fn interactive(base: BaseButton, p: &Palette, tone: Tone, ghost: bool) -> BaseButton {
+    let (pressed, focused) = (p.clone(), p.clone());
+    if ghost {
+        return base
+            .active(move |style| style.bg(pressed.border))
+            .focus_visible(move |style| style.shadow(vec![ring(&focused)]));
+    }
+    let hover = p.clone();
+    let accent_hover = !base.is_selected() && tone == Tone::Accent;
+    base.when(accent_hover, |button| {
+        button.hover(move |style| style.key(&hover, tone, Look::Hover))
+    })
+    .active(move |style| style.key(&pressed, tone, Look::Pressed))
+    .focus_visible(move |style| style.key_focused(&focused, tone))
 }
 
 impl RenderOnce for Button {
@@ -245,7 +309,7 @@ impl RenderOnce for Button {
         let name = self.accessible_name();
         let disabled = self.base.is_disabled();
         let p = self.palette.unwrap_or_else(|| Palette::of(cx));
-        let (height, padding, text, radius) = self.size.metrics();
+        let held = self.base.is_selected();
         let icon_only = self.label.is_none() && self.children.is_empty();
         let description = if self.named || self.label.is_some() {
             self.tooltip.clone()
@@ -253,35 +317,17 @@ impl RenderOnce for Button {
             None
         };
         let tip = self.tooltip.map(|label| tooltip::tip(&p, label, ""));
-        let mut button = faced(self.base, &p, self.tone, self.ghost)
-            .flex()
-            .flex_none()
-            .items_center()
-            .justify_center()
-            .gap(dp(6.))
-            .h(dp(height))
-            .rounded(dp(radius))
-            .text_size(dp(text))
-            .line_height(relative(1.25))
-            .font_weight(FontWeight::MEDIUM)
-            .whitespace_nowrap()
-            .map(|button| {
-                if icon_only {
-                    button.w(dp(height))
-                } else {
-                    button.px(dp(padding))
-                }
-            })
+        let face = faced(
+            self.base, &p, self.tone, self.ghost, held, self.size, icon_only,
+        );
+        let mut button = interactive(face, &p, self.tone, self.ghost)
             .when(disabled, |button| button.opacity(0.45))
             .on_any_mouse_down(|_, window, _| window.prevent_default())
             .when_some(name, |button, name| button.accessibility_label(name))
             .when_some(description, |button, text| button.aria_description(text))
             .when_some(tip, |button, tip| button.tooltip(tip))
             .children(self.icon)
-            .children(
-                self.label
-                    .map(|label| div().min_w_0().truncate().child(label)),
-            )
+            .children(self.label.map(button_label))
             .children(self.children)
             .when(self.caret, |button| button.child(div().child("▾")));
         button.style().refine(&self.style);
