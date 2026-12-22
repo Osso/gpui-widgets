@@ -107,6 +107,33 @@ fn tooltip_describes_only_buttons_with_another_name(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn button_tracks_hover_and_exposes_expansion(cx: &mut TestAppContext) {
+    use gpui_kit::StatefulInteractiveElement as _;
+    let (log, cx) = show(cx, |log, _| {
+        let hover = log.clone();
+        let click = log.clone();
+        Button::new("menu")
+            .label("Menu")
+            .tooltip("Actions")
+            .aria_expanded(true)
+            .on_hover(move |inside, _, _| hover.borrow_mut().push(inside.to_string()))
+            .on_click(move |_, _, _| click.borrow_mut().push("click".into()))
+            .into_any_element()
+    });
+    cx.simulate_mouse_move(point(px(200.), px(14.)), None, Modifiers::none());
+    log.borrow_mut().clear();
+    cx.simulate_mouse_move(point(px(12.), px(14.)), None, Modifiers::none());
+    click(cx, 12.);
+    assert_eq!(*log.borrow(), ["true", "click"]);
+    cx.update(|window, _| {
+        let menu =
+            gpui_kit::base::test_support::find(window, &[], &"menu".into()).expect("menu button");
+        assert_eq!(menu.expanded(), Some(true));
+        assert_eq!(menu.description(), Some("Actions"));
+    });
+}
+
+#[gpui_kit::test]
 fn a_disabled_button_answers_nothing(cx: &mut TestAppContext) {
     let (log, cx) = show(cx, |log, _| save_button(log, true));
     click(cx, 20.);

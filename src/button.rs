@@ -194,6 +194,8 @@ impl InteractiveElement for Button {
     }
 }
 
+impl gpui_kit::StatefulInteractiveElement for Button {}
+
 impl ParentElement for Button {
     fn extend(&mut self, elements: impl IntoIterator<Item = AnyElement>) {
         self.children.extend(elements);
