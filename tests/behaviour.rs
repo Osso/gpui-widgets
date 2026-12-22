@@ -6,7 +6,9 @@ use gpui_kit::{
     Modifiers, MouseButton, ParentElement as _, Render, Styled as _, TestAppContext,
     VisualTestContext, Window, div, point, px,
 };
-use gpui_widgets::{Button, Palette, Switch, segmented};
+use gpui_widgets::{
+    Button, Palette, SettingsPage, SettingsPanel, Switch, highlight_row, segmented,
+};
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -225,6 +227,40 @@ fn a_segmented_control_reports_the_clicked_option(cx: &mut TestAppContext) {
     // The click no longer sets focus, so Tab starts on the first option.
     press(cx, "tab enter tab space shift-tab enter");
     assert_eq!(*log.borrow(), ["blue", "system", "blue", "system"]);
+    cx.update(|window, _| {
+        let picked = |index: usize| {
+            gpui_kit::base::test_support::find(window, &[], &("highlight", index).into())
+                .expect("rendered option")
+                .selected()
+        };
+        assert_eq!([picked(0), picked(1)], [Some(true), Some(false)]);
+    });
+}
+
+#[gpui_kit::test]
+fn settings_say_which_page_and_highlight_are_picked(cx: &mut TestAppContext) {
+    let (_, cx) = show(cx, |_, cx| {
+        let p = Palette::of(cx);
+        let options = [(0, "System".into(), p.accent), (1, "Blue".into(), p.accent)];
+        let pages = vec![
+            SettingsPage::new(0, "Appearance"),
+            SettingsPage::new(1, "Shortcuts"),
+        ];
+        SettingsPanel::new(pages, 0, |_, _, _| {})
+            .child(highlight_row(&p, "", options, 1, |_, _, _| {}))
+            .into_any_element()
+    });
+    cx.update(|window, _| {
+        let picked = |name: &'static str, index: usize| {
+            gpui_kit::base::test_support::find(window, &[], &(name, index).into())
+                .expect("rendered choice")
+                .selected()
+        };
+        for (name, first) in [("settings-page", true), ("highlight", false)] {
+            assert_eq!(picked(name, 0), Some(first), "{name}");
+            assert_eq!(picked(name, 1), Some(!first), "{name}");
+        }
+    });
 }
 
 #[gpui_kit::test]

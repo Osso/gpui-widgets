@@ -157,6 +157,8 @@ fn segment(id: ElementId, p: &Palette, label: SharedString, on: bool) -> BaseBut
         .role(Role::RadioButton)
         .accessibility_label(label.clone())
         .selected(on)
+        .aria_toggled(on.into())
+        .aria_selected(on)
         .flex()
         .flex_1()
         .items_center()
