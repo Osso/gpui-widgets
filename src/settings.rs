@@ -8,8 +8,8 @@ use gpui_kit::base::Button as BaseButton;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     AnyElement, App, FocusHandle, FontWeight, Hsla, InteractiveElement as _, IntoElement,
-    ParentElement, RenderOnce, Role, ScrollHandle, SharedString, StatefulInteractiveElement as _,
-    Styled as _, Window, div, transparent_black,
+    ParentElement, Pixels, RenderOnce, Role, ScrollHandle, SharedString,
+    StatefulInteractiveElement as _, Styled as _, Window, div, transparent_black,
 };
 use serde::{Deserialize, Serialize};
 
@@ -84,6 +84,7 @@ pub struct SettingsPanel<T: Copy + PartialEq + 'static> {
     pick: Pick<T>,
     trailing: Option<AnyElement>,
     scroll: Option<ScrollHandle>,
+    width: Option<Pixels>,
     content: Vec<AnyElement>,
 }
 
@@ -99,6 +100,7 @@ impl<T: Copy + PartialEq + 'static> SettingsPanel<T> {
             pick: Rc::new(pick),
             trailing: None,
             scroll: None,
+            width: None,
             content: Vec::new(),
         }
     }
@@ -114,6 +116,12 @@ impl<T: Copy + PartialEq + 'static> SettingsPanel<T> {
         self.scroll = Some(scroll.clone());
         self
     }
+
+    /// How wide the panel is, where it has less than the whole window: beside a sidebar.
+    pub fn width(mut self, width: Pixels) -> Self {
+        self.width = Some(width);
+        self
+    }
 }
 
 impl<T: Copy + PartialEq + 'static> ParentElement for SettingsPanel<T> {
@@ -125,7 +133,8 @@ impl<T: Copy + PartialEq + 'static> ParentElement for SettingsPanel<T> {
 impl<T: Copy + PartialEq + 'static> RenderOnce for SettingsPanel<T> {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let p = Palette::of(cx);
-        let narrow = window.viewport_size().width < dp(NARROW).to_pixels(window.rem_size());
+        let width = self.width.unwrap_or(window.viewport_size().width);
+        let narrow = width < dp(NARROW).to_pixels(window.rem_size());
         let at = self.pages.iter().position(|page| page.id == self.picked);
         let title = at
             .map(|at| self.pages[at].label.clone())

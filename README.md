@@ -69,6 +69,7 @@ Shortcuts::new(vec![Shortcut {
 ```
 
 - `install` binds the keys, so remove the app's own `KeyBinding`s for those actions. It leaves all other bindings alone; bind those first.
+- A settings view beside a sidebar gives `SettingsPanel` its own `.width(..)`, so that a narrow one puts the pages above the content.
 - Show keys with `shortcuts::hint("lock", cx)`, never as fixed text.
 - `install` returns an error that names the saved entries it left out, or the file it could not read; show it. Everything else is bound, and an unreadable file is never written over.
 - An app that keeps the changes with its other settings calls `.install_with(changes, save, cx)`. A change that `save` cannot store is not made. When that file is edited outside the app, call `shortcuts::replace(changes, cx)`.

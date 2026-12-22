@@ -8,13 +8,15 @@ use gpui_kit::component::Root;
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{
     AnyWindowHandle, App, AppContext as _, Context, Entity, FocusHandle, InteractiveElement as _,
-    IntoElement, KeyBinding, KeyDownEvent, KeyUpEvent, Keystroke, ParentElement as _,
+    IntoElement, KeyBinding, KeyDownEvent, KeyUpEvent, Keystroke, ParentElement as _, Pixels,
     PlatformInput, Render, ScrollHandle, StatefulInteractiveElement as _, Styled as _,
     TestAppContext, Window, actions, div, px, size,
 };
 use gpui_widgets::input::TextInput;
 use gpui_widgets::shortcuts::{self, Changes, FixedKey, Shortcut, Shortcuts};
-use gpui_widgets::{INTERFACE_SIZES, Palette, ShortcutsPage, interface_size_row};
+use gpui_widgets::{
+    INTERFACE_SIZES, Palette, SettingsPage, SettingsPanel, ShortcutsPage, interface_size_row,
+};
 
 actions!(settings_test, [Lock, Copy, Archive]);
 
@@ -552,4 +554,37 @@ fn the_librarys_icons_are_there_for_the_app_to_serve() {
     let svg = gpui_widgets::icon_asset("icons/key-up.svg").unwrap();
     assert!(svg.starts_with(b"<svg"));
     assert_eq!(gpui_widgets::icon_asset("icons/other.svg"), None);
+}
+
+struct Settings {
+    width: Option<Pixels>,
+    scroll: ScrollHandle,
+}
+
+impl Render for Settings {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let panel = SettingsPanel::new(vec![SettingsPage::new(0, "General")], 0, |_, _, _| {});
+        let panel = panel.track_scroll(&self.scroll).child("Rows");
+        div().size_full().child(match self.width {
+            Some(width) => panel.width(width),
+            None => panel,
+        })
+    }
+}
+
+#[gpui_kit::test]
+fn a_panel_told_it_is_narrow_puts_the_pages_above_the_content(cx: &mut TestAppContext) {
+    cx.update(gpui_kit::init);
+    let mut content_left = |width| {
+        let scroll = ScrollHandle::new();
+        let shared = scroll.clone();
+        cx.open_window(size(px(900.), px(700.)), |_, _| Settings {
+            width,
+            scroll: shared,
+        });
+        cx.run_until_parked();
+        scroll.bounds().left()
+    };
+    assert_eq!(content_left(Some(px(450.))), px(0.));
+    assert!(content_left(None) > px(100.));
 }
