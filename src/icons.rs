@@ -152,6 +152,7 @@ pub fn icon_button_nudged(t: &Palette, name: &str, dx: f32, dy: f32) -> Div {
         .rounded(dp(8.))
         .cursor_pointer()
         .own_press()
+        .on_any_mouse_down(|_, window, _| window.prevent_default())
         .hover(move |s| s.bg(hover))
         .child(
             icon(name, 16., t.text_secondary)

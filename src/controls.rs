@@ -22,7 +22,23 @@ pub struct Switch {
     disabled: bool,
 }
 
+impl gpui_kit::Styled for Switch {
+    fn style(&mut self) -> &mut gpui_kit::StyleRefinement {
+        self.base.style()
+    }
+}
+
 impl Switch {
+    pub fn track_focus(mut self, focus: &gpui_kit::FocusHandle) -> Self {
+        self.base = self.base.track_focus(focus);
+        self
+    }
+
+    pub fn tab_stop(mut self, enabled: bool) -> Self {
+        self.base = self.base.tab_stop(enabled);
+        self
+    }
+
     pub fn new(id: impl Into<ElementId>) -> Self {
         Self {
             base: BaseSwitch::new(id),

@@ -236,6 +236,7 @@ pub fn button(p: &Palette, kind: ButtonKind, label: &str, key: Option<&str>) -> 
     )
     .cursor_pointer()
     .own_press()
+    .on_any_mouse_down(|_, window, _| window.prevent_default())
     .child(button_label(label.to_owned().into()))
     .children(key.map(|key| kbd(p, key)))
 }
