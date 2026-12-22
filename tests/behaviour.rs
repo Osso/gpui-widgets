@@ -222,8 +222,9 @@ fn a_segmented_control_reports_the_clicked_option(cx: &mut TestAppContext) {
     });
     click(cx, 150.);
     assert_eq!(*log.borrow(), ["blue"]);
-    press(cx, "shift-tab enter");
-    assert_eq!(log.borrow().last().unwrap(), "system");
+    // The click no longer sets focus, so Tab starts on the first option.
+    press(cx, "tab enter tab space shift-tab enter");
+    assert_eq!(*log.borrow(), ["blue", "system", "blue", "system"]);
 }
 
 #[gpui_kit::test]

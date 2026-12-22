@@ -215,7 +215,7 @@ fn draw(
         })
     };
     // On the first Save button.
-    let hover = point(px(520.), px(80.));
+    let hover = point(px(555.), px(98.));
     send(
         cx,
         PlatformInput::MouseMove(MouseMoveEvent {
