@@ -148,6 +148,7 @@ impl Shortcuts {
                 problems.push(format!("there is no action {id}"));
                 continue;
             }
+            let none_wanted = keys.is_empty();
             let mut usable = Vec::new();
             for key in keys {
                 match self.usable(&id, &key, &done, cx)? {
@@ -155,8 +156,11 @@ impl Shortcuts {
                     Err(problem) => problems.push(problem),
                 }
             }
-            self.changes = self.giving(&id, usable)?;
-            done.push(id);
+            // An empty list means no key at all; one with nothing usable in it, the defaults.
+            if none_wanted || !usable.is_empty() {
+                self.changes = self.giving(&id, usable)?;
+                done.push(id);
+            }
         }
         Ok(problems)
     }
@@ -243,8 +247,11 @@ impl Shortcuts {
         if let Some(why) = self.refused(key) {
             return Ok(Taken::Refused(why));
         }
-        // An action's own keys work beside text fields already: the app put them there.
-        let own = defaults(self.find(id)?).iter().any(|own| own == key);
+        // The app's own keys work beside text fields already, whichever action has them.
+        let own = self
+            .table
+            .iter()
+            .any(|s| defaults(s).iter().any(|own| own == key));
         if !own && !types_something(key) && self.edits_text(key, cx)? {
             let why = format!("{} is used for editing text.", glyph(key));
             return Ok(Taken::Refused(why.into()));

@@ -435,6 +435,14 @@ fn saved_entries_that_cannot_be_used_are_named_and_the_rest_works(cx: &mut TestA
     }
     app.press("f7", cx);
     assert_eq!((app.ran.archive.get(), app.ran.lock.get()), (1, 0));
+    // With nothing usable an action keeps its defaults; an empty list takes them away.
+    assert_eq!(
+        (app.hint("copy", cx), app.hint("lock", cx)),
+        ("Ctrl+1".into(), "Ctrl+L".into())
+    );
+    cx.update(|cx| shortcuts::replace(changes(&[("copy", &[])]), cx))
+        .unwrap();
+    assert_eq!(app.hint("copy", cx), "");
 }
 
 #[gpui_kit::test]
@@ -458,7 +466,8 @@ fn a_key_the_app_refuses_is_refused_at_its_first_step(cx: &mut TestAppContext) {
 fn a_default_that_a_field_also_uses_can_be_recorded_again(cx: &mut TestAppContext) {
     let app = open_with(cx, |cx| {
         let all = shortcut("all", "Select all", &["ctrl-a"], || Box::new(Copy));
-        let table = Shortcuts::new(vec![all]);
+        let lock = shortcut("lock", "Lock", &["ctrl-l"], || Box::new(Lock));
+        let table = Shortcuts::new(vec![all, lock]);
         table
             .install_with(Changes::new(), |_, _| Ok(()), cx)
             .unwrap();
@@ -467,6 +476,10 @@ fn a_default_that_a_field_also_uses_can_be_recorded_again(cx: &mut TestAppContex
     assert_eq!(app.hint("all", cx), "F8");
     app.record("all", "ctrl-a", cx);
     assert_eq!(app.hint("all", cx), "Ctrl+A");
+    // Another action can take it over.
+    app.record("lock", "ctrl-a", cx);
+    app.click("shortcut-confirm", cx);
+    assert_eq!(app.hint("lock", cx), "Ctrl+A");
 }
 
 #[gpui_kit::test]
