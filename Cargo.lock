@@ -2860,6 +2860,7 @@ dependencies = [
  "gpui_renderer_wgpu",
  "pi-theme",
  "smallvec",
+ "unicode-segmentation",
 ]
 
 [[package]]
