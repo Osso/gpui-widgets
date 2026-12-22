@@ -22,7 +22,8 @@ pub mod glide;
 mod icons;
 mod rows;
 pub use icons::{
-    avatar, avatar_ring, icon, icon_button, icon_button_nudged, key_symbol, shown, spinning,
+    avatar, avatar_ring, icon, icon_asset, icon_button, icon_button_nudged, key_symbol, shown,
+    spinning,
 };
 pub use rows::{ROW_TEXT_MIN, divided, group, group_divided, row, row_with};
 pub mod input;
@@ -43,10 +44,10 @@ pub use controls::{Switch, list_row, segmented};
 pub use metal::{Look, Metal, Tone, key_fill};
 pub use palette::Palette;
 pub use settings::{
-    Highlight, INTERFACE_SIZES, SettingsPage, highlight_row, interface_size_row, settings_panel,
+    Highlight, INTERFACE_SIZES, SettingsPage, SettingsPanel, highlight_row, interface_size_row,
 };
 pub use shortcuts_page::ShortcutsPage;
-pub use text::{engraved, kbd, meta, mono, overline, pill};
+pub use text::{kbd, meta, mono, overline, pill};
 
 use gpui_kit::{Rems, rems};
 

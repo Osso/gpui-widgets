@@ -1,14 +1,18 @@
 //! The Shortcuts page: finds an action, records a new key for it, and asks before it takes
 //! one from another action.
 
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::rc::Rc;
 use std::time::Duration;
 
 use gpui_kit::base::Button as BaseButton;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    AnyElement, App, AppContext as _, Context, Div, Entity, Focusable as _,
+    AnyElement, App, AppContext as _, Context, Div, Entity, FocusHandle, Focusable as _,
     InteractiveElement as _, IntoElement, Keystroke, KeystrokeEvent, ParentElement as _, Render,
-    SharedString, StatefulInteractiveElement as _, Styled as _, Subscription, Window, div,
+    ScrollHandle, SharedString, StatefulInteractiveElement as _, Styled as _, Subscription, Window,
+    canvas, div, point, px,
 };
 
 use crate::input::{InputEvent, OS, TextInput};
@@ -43,7 +47,7 @@ enum Ask {
     ResetAll,
 }
 
-/// The page, for [`crate::settings_panel`] or anywhere else. The app installs its
+/// The page, for [`crate::SettingsPanel`] or anywhere else. The app installs its
 /// [`Shortcuts`] and binds [`crate::input::bind_keys`] first.
 pub struct ShortcutsPage {
     search: Entity<TextInput>,
@@ -51,6 +55,11 @@ pub struct ShortcutsPage {
     ask: Option<Ask>,
     /// Why a key was not taken, and for which action.
     refused: Option<(&'static str, SharedString)>,
+    /// The key fields, by action, so the keyboard can go back to one.
+    fields: HashMap<&'static str, FocusHandle>,
+    /// What the page scrolls in, and the field last brought into view there.
+    scroll: Option<ScrollHandle>,
+    revealed: Rc<RefCell<Option<FocusHandle>>>,
     _search: Subscription,
 }
 
@@ -73,8 +82,43 @@ impl ShortcutsPage {
             recording: None,
             ask: None,
             refused: None,
+            fields: HashMap::new(),
+            scroll: None,
+            revealed: Rc::default(),
             _search: changed,
         }
+    }
+
+    /// The handle given to [`crate::SettingsPanel::track_scroll`]: a key the keyboard moves
+    /// to is then brought into view.
+    pub fn track_scroll(&mut self, scroll: &ScrollHandle) {
+        self.scroll = Some(scroll.clone());
+    }
+
+    /// Answers an open question with no, for the app's Escape. Whether there was one.
+    pub fn cancel_question(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let Some(ask) = self.ask.take() else {
+            return false;
+        };
+        self.focus_field(ask.id(), window, cx);
+        cx.notify();
+        true
+    }
+
+    /// Stops recording and forgets questions and errors: the page is closed or covered.
+    pub fn clear(&mut self, cx: &mut Context<Self>) {
+        self.recording = None;
+        self.ask = None;
+        self.refused = None;
+        cx.notify();
+    }
+
+    /// Puts the keyboard on the key of `id`, or on the search: the button pressed is gone.
+    fn focus_field(&self, id: Option<&str>, window: &mut Window, cx: &mut App) {
+        let focus = id
+            .and_then(|id| self.fields.get(id).cloned())
+            .unwrap_or_else(|| self.search.focus_handle(cx));
+        focus.focus(window, cx);
     }
 
     fn record(&mut self, id: &'static str, window: &mut Window, cx: &mut Context<Self>) {
@@ -116,7 +160,15 @@ impl ShortcutsPage {
             return;
         };
         let id = recording.id;
-        match recording.first.take() {
+        let first = recording.first.take();
+        if first.is_none()
+            && let Some(why) = cx.global::<Shortcuts>().refused(&step)
+        {
+            self.stop_recording(cx);
+            self.refused = Some((id, why));
+            return;
+        }
+        match first {
             Some(first) => self.give(id, format!("{first} {step}"), cx),
             None if types_something(&step) => {
                 recording.first = Some(step);
@@ -157,7 +209,8 @@ impl ShortcutsPage {
         }
     }
 
-    fn reset(&mut self, id: &'static str, cx: &mut Context<Self>) {
+    fn reset(&mut self, id: &'static str, window: &mut Window, cx: &mut Context<Self>) {
+        self.focus_field(Some(id), window, cx);
         self.refused = None;
         self.ask = None;
         match cx.global::<Shortcuts>().others_with_defaults_of(id) {
@@ -168,8 +221,10 @@ impl ShortcutsPage {
         cx.notify();
     }
 
-    fn confirm(&mut self, cx: &mut Context<Self>) {
-        match self.ask.take() {
+    fn confirm(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let ask = self.ask.take();
+        self.focus_field(ask.as_ref().and_then(Ask::id), window, cx);
+        match ask {
             Some(Ask::Give { id, key, .. }) => self.done(id, shortcuts::rebind(id, &key, cx)),
             Some(Ask::Reset { id, .. }) => self.done(id, shortcuts::reset(id, cx)),
             Some(Ask::ResetAll) => self.done("", shortcuts::reset_all(cx)),
@@ -180,11 +235,6 @@ impl ShortcutsPage {
 
     fn done(&mut self, id: &'static str, result: anyhow::Result<()>) {
         self.refused = result.err().map(|error| (id, format!("{error:#}").into()));
-    }
-
-    fn cancel(&mut self, cx: &mut Context<Self>) {
-        self.ask = None;
-        cx.notify();
     }
 
     fn top_bar(&self, p: &Palette, window: &Window, cx: &mut Context<Self>) -> Div {
@@ -220,7 +270,7 @@ impl ShortcutsPage {
     }
 
     /// The groups that have something with every word of the search in its name or keys.
-    fn groups(&self, p: &Palette, cx: &mut Context<Self>) -> Vec<AnyElement> {
+    fn groups(&mut self, p: &Palette, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let query = self.search.read(cx).text().to_lowercase();
         let found = |label: &str, keys: &str| {
             let text = format!("{label} {keys}").to_lowercase();
@@ -245,8 +295,8 @@ impl ShortcutsPage {
             }
         }
         for fixed in shortcuts.fixed_keys() {
-            let keys = vec![glyph(fixed.key)];
-            if found(&fixed.label, &keys[0]) {
+            let keys: Vec<String> = fixed.keys.iter().map(|key| glyph(key)).collect();
+            if found(&fixed.label, &keys.join(" ")) {
                 let line = Line {
                     id: None,
                     label: fixed.label.clone(),
@@ -276,7 +326,7 @@ impl ShortcutsPage {
             .collect()
     }
 
-    fn line(&self, p: &Palette, line: Line, cx: &mut Context<Self>) -> AnyElement {
+    fn line(&mut self, p: &Palette, line: Line, cx: &mut Context<Self>) -> AnyElement {
         let Some(id) = line.id else {
             let keys = key_caps(p, &line.keys);
             return entry(line.label).child(keys).into_any_element();
@@ -288,10 +338,11 @@ impl ShortcutsPage {
                 .ghost()
                 .label("Reset")
                 .accessibility_label(format!("Reset {}", line.label))
-                .on_click(cx.listener(move |page, _, _, cx| page.reset(id, cx)))
+                .on_click(cx.listener(move |page, _, window, cx| page.reset(id, window, cx)))
         });
         let ask = self.ask.as_ref().and_then(|ask| ask.question(id, cx));
         let refused = self.refused.as_ref().filter(|(other, _)| *other == id);
+        let refused = refused.map(|(_, why)| refusal(p, why));
         div()
             .flex()
             .flex_col()
@@ -301,18 +352,27 @@ impl ShortcutsPage {
                     .child(self.key_field(p, id, &line, cx)),
             )
             .children(ask.map(|question| question_band(p, question, "Replace", cx)))
-            .children(refused.map(|(_, why)| refusal(p, why)))
+            .children(refused)
             .into_any_element()
     }
 
     /// The action's keys, pressed to record others.
     fn key_field(
-        &self,
+        &mut self,
         p: &Palette,
         id: &'static str,
         line: &Line,
         cx: &mut Context<Self>,
     ) -> AnyElement {
+        let focus = self
+            .fields
+            .entry(id)
+            .or_insert_with(|| cx.focus_handle().tab_stop(true))
+            .clone();
+        let reveal = self
+            .scroll
+            .clone()
+            .map(|scroll| reveal_when_focused(focus.clone(), scroll, self.revealed.clone()));
         let recording = self.recording.as_ref().filter(|r| r.id == id);
         let (around, bright) = (ring(p), p.accent);
         let content = match recording.map(|recording| &recording.first) {
@@ -324,6 +384,9 @@ impl ShortcutsPage {
         let name = format!("{}: {}", line.label, line.keys.join(", "));
         // One element whether it records or not: the keyboard focus stays on it.
         BaseButton::new((id, 0_usize))
+            .track_focus(&focus)
+            .relative()
+            .children(reveal)
             .accessibility_label(name)
             .aria_description("Press to record another key")
             .flex()
@@ -345,6 +408,37 @@ impl ShortcutsPage {
     }
 }
 
+/// An empty layer over a field that scrolls it into view once the keyboard moves to it.
+fn reveal_when_focused(
+    focus: FocusHandle,
+    scroll: ScrollHandle,
+    revealed: Rc<RefCell<Option<FocusHandle>>>,
+) -> impl IntoElement {
+    canvas(
+        move |bounds, window, _| {
+            let here = Some(&focus);
+            if !focus.is_focused(window) || revealed.borrow().as_ref() == here {
+                return;
+            }
+            revealed.replace(Some(focus.clone()));
+            let view = scroll.bounds();
+            // Room above for the row and its group's title.
+            let above = view.top() + bounds.size.height * 2. - bounds.top();
+            let below = bounds.bottom() + bounds.size.height - view.bottom();
+            let by = above.max(px(0.)) - below.max(px(0.));
+            if by != px(0.) {
+                let offset = scroll.offset();
+                let y = (offset.y + by).clamp(-scroll.max_offset().y, px(0.));
+                scroll.set_offset(point(offset.x, y));
+                window.refresh();
+            }
+        },
+        |_, _, _, _| (),
+    )
+    .absolute()
+    .size_full()
+}
+
 /// What a row of the page shows. No `id`: a key that stays as it is.
 struct Line {
     id: Option<&'static str>,
@@ -354,6 +448,14 @@ struct Line {
 }
 
 impl Ask {
+    /// The action it is about, unless it is about all of them.
+    fn id(&self) -> Option<&'static str> {
+        match self {
+            Self::Give { id, .. } | Self::Reset { id, .. } => Some(id),
+            Self::ResetAll => None,
+        }
+    }
+
     /// The question, when it is about `id`.
     fn question(&self, id: &str, cx: &App) -> Option<String> {
         let shortcuts = cx.global::<Shortcuts>();
@@ -437,7 +539,9 @@ fn question_band(
                 .palette(p)
                 .small()
                 .label("Cancel")
-                .on_click(cx.listener(|page, _, _, cx| page.cancel(cx))),
+                .on_click(cx.listener(|page, _, window, cx| {
+                    page.cancel_question(window, cx);
+                })),
         )
         .child(
             Button::new("shortcut-confirm")
@@ -445,7 +549,7 @@ fn question_band(
                 .small()
                 .primary()
                 .label(yes)
-                .on_click(cx.listener(|page, _, _, cx| page.confirm(cx))),
+                .on_click(cx.listener(|page, _, window, cx| page.confirm(window, cx))),
         )
 }
 

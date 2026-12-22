@@ -7,9 +7,9 @@ use std::rc::Rc;
 use gpui_kit::base::Button as BaseButton;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    AnyElement, App, Div, FontWeight, Hsla, InteractiveElement as _, IntoElement,
-    ParentElement as _, Role, SharedString, StatefulInteractiveElement as _, Styled as _, Window,
-    div, transparent_black,
+    AnyElement, App, FocusHandle, FontWeight, Hsla, InteractiveElement as _, IntoElement,
+    ParentElement, RenderOnce, Role, ScrollHandle, SharedString, StatefulInteractiveElement as _,
+    Styled as _, Window, div, transparent_black,
 };
 use serde::{Deserialize, Serialize};
 
@@ -40,11 +40,12 @@ impl Highlight {
 /// The interface sizes on offer, in percent.
 pub const INTERFACE_SIZES: [u16; 13] = [70, 75, 80, 85, 90, 95, 100, 105, 110, 115, 120, 125, 130];
 
-/// A page in the list of [`settings_panel`].
+/// A page in the list of [`SettingsPanel`].
 pub struct SettingsPage<T> {
     pub id: T,
     pub label: SharedString,
     pub icon: Option<AnyElement>,
+    focus: Option<FocusHandle>,
 }
 
 impl<T> SettingsPage<T> {
@@ -53,7 +54,14 @@ impl<T> SettingsPage<T> {
             id,
             label: label.into(),
             icon: None,
+            focus: None,
         }
+    }
+
+    /// For an app that moves the keyboard focus through the list itself.
+    pub fn track_focus(mut self, focus: &FocusHandle) -> Self {
+        self.focus = Some(focus.clone());
+        self
     }
 
     pub fn icon(mut self, icon: impl IntoElement) -> Self {
@@ -62,76 +70,139 @@ impl<T> SettingsPage<T> {
     }
 }
 
-/// The list of pages, and `content`, the picked one's groups, scrolling beside it. It fills
-/// its parent.
-pub fn settings_panel<T: Copy + PartialEq + 'static>(
-    p: &Palette,
+/// Below this width, at the interface's own scale, the list goes above the content.
+const NARROW: f32 = 610.;
+
+type Pick<T> = Rc<dyn Fn(T, &mut Window, &mut App)>;
+
+/// The list of pages, and the picked one's groups (its children) scrolling beside it. It
+/// fills its parent.
+#[derive(IntoElement)]
+pub struct SettingsPanel<T: Copy + PartialEq + 'static> {
     pages: Vec<SettingsPage<T>>,
     picked: T,
-    pick: impl Fn(T, &mut Window, &mut App) + 'static,
-    content: impl IntoIterator<Item = AnyElement>,
-) -> Div {
-    let title = pages
-        .iter()
-        .find(|page| page.id == picked)
-        .map(|page| page.label.clone());
-    let pick = Rc::new(pick);
-    let list = pages.into_iter().enumerate().map(|(index, page)| {
-        let (id, pick) = (page.id, pick.clone());
-        page_button(p, index, page, id == picked)
-            .on_click(move |_, window, cx| pick(id, window, cx))
-    });
-    div()
-        .size_full()
-        .min_h_0()
-        .flex()
-        .text_color(p.text)
-        .child(
-            div()
-                .id("settings-pages")
-                .h_full()
-                .w(dp(200.))
-                .flex_none()
-                .flex()
-                .flex_col()
-                .gap(dp(2.))
-                .p(dp(12.))
-                .overflow_y_scroll()
-                .border_r_1()
-                .border_color(p.border)
-                .children(list),
-        )
-        .child(
-            div()
-                .id("settings-content")
-                .h_full()
-                .flex_1()
-                .min_w_0()
-                .overflow_y_scroll()
-                .child(
-                    div()
-                        .w_full()
-                        .max_w(dp(720.))
-                        .mx_auto()
-                        .flex()
-                        .flex_col()
-                        .gap(dp(20.))
-                        .p(dp(24.))
-                        .children(title.map(|title| {
-                            div()
-                                .text_size(dp(20.))
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .child(title)
-                        }))
-                        .children(content),
-                ),
-        )
+    pick: Pick<T>,
+    trailing: Option<AnyElement>,
+    scroll: Option<ScrollHandle>,
+    content: Vec<AnyElement>,
+}
+
+impl<T: Copy + PartialEq + 'static> SettingsPanel<T> {
+    pub fn new(
+        pages: Vec<SettingsPage<T>>,
+        picked: T,
+        pick: impl Fn(T, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        Self {
+            pages,
+            picked,
+            pick: Rc::new(pick),
+            trailing: None,
+            scroll: None,
+            content: Vec::new(),
+        }
+    }
+
+    /// At the right end of the title's line: Done, for settings that cover the window.
+    pub fn trailing(mut self, element: impl IntoElement) -> Self {
+        self.trailing = Some(element.into_any_element());
+        self
+    }
+
+    /// Moves and reads how far the content is scrolled. Give each page its own handle.
+    pub fn track_scroll(mut self, scroll: &ScrollHandle) -> Self {
+        self.scroll = Some(scroll.clone());
+        self
+    }
+}
+
+impl<T: Copy + PartialEq + 'static> ParentElement for SettingsPanel<T> {
+    fn extend(&mut self, elements: impl IntoIterator<Item = AnyElement>) {
+        self.content.extend(elements);
+    }
+}
+
+impl<T: Copy + PartialEq + 'static> RenderOnce for SettingsPanel<T> {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let p = Palette::of(cx);
+        let narrow = window.viewport_size().width < dp(NARROW).to_pixels(window.rem_size());
+        let at = self.pages.iter().position(|page| page.id == self.picked);
+        let title = at
+            .map(|at| self.pages[at].label.clone())
+            .unwrap_or_default();
+        let (picked, pick) = (self.picked, self.pick);
+        let list = self.pages.into_iter().enumerate().map(|(index, page)| {
+            let (id, pick) = (page.id, pick.clone());
+            page_button(&p, index, page, id == picked)
+                .on_click(move |_, window, cx| pick(id, window, cx))
+        });
+        let list = div()
+            .id("settings-pages")
+            .flex()
+            .flex_none()
+            .gap(dp(2.))
+            .p(dp(12.))
+            .border_color(p.border)
+            .map(|pages| {
+                if narrow {
+                    pages.w_full().flex_wrap().border_b_1()
+                } else {
+                    let column = pages.h_full().w(dp(200.)).flex_col();
+                    column.overflow_y_scroll().border_r_1()
+                }
+            })
+            .children(list);
+        let title_line = div()
+            .flex()
+            .items_center()
+            .justify_between()
+            .gap(dp(12.))
+            .min_h(dp(32.))
+            .child(
+                div()
+                    .min_w_0()
+                    .truncate()
+                    .text_size(dp(20.))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(title),
+            )
+            .children(self.trailing);
+        // Each page scrolls on its own.
+        let content = div()
+            .id(("settings-content", at.unwrap_or_default()))
+            .flex_1()
+            .min_w_0()
+            .min_h_0()
+            .overflow_y_scroll()
+            .when_some(self.scroll, |content, scroll| content.track_scroll(&scroll))
+            .child(
+                div()
+                    .w_full()
+                    .max_w(dp(720.))
+                    .mx_auto()
+                    .flex()
+                    .flex_col()
+                    .gap(dp(20.))
+                    .p(dp(if narrow { 16. } else { 24. }))
+                    .child(title_line)
+                    .children(self.content),
+            );
+        div()
+            .size_full()
+            .min_h_0()
+            .flex()
+            .when(narrow, |panel| panel.flex_col())
+            .text_color(p.text)
+            .child(list)
+            .child(content)
+    }
 }
 
 fn page_button<T>(p: &Palette, index: usize, page: SettingsPage<T>, on: bool) -> BaseButton {
     let (hover, around) = (p.hover, ring(p));
     BaseButton::new(("settings-page", index))
         .role(Role::Tab)
+        .when_some(page.focus, |button, focus| button.track_focus(&focus))
         .accessibility_label(page.label.clone())
         .selected(on)
         .flex()

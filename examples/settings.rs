@@ -7,8 +7,8 @@ use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::*;
 use gpui_widgets::shortcuts::{FixedKey, Shortcut, Shortcuts};
 use gpui_widgets::{
-    Highlight, INTERFACE_SIZES, Palette, SettingsPage, ShortcutsPage, Switch, group, highlight_row,
-    interface_size_row, row, settings_panel,
+    Button, Highlight, INTERFACE_SIZES, Palette, SettingsPage, SettingsPanel, ShortcutsPage,
+    Switch, group, highlight_row, interface_size_row, row,
 };
 
 actions!(settings_example, [Lock, Search, CopyPassword, Archive]);
@@ -83,7 +83,11 @@ impl Render for Settings {
             .size_full()
             .bg(self.background)
             .font_family("DM Sans")
-            .child(settings_panel(&p, pages, self.page, pick, [content]))
+            .child(
+                SettingsPanel::new(pages, self.page, pick)
+                    .trailing(Button::new("done").label("Done"))
+                    .child(content),
+            )
     }
 }
 
@@ -92,7 +96,7 @@ fn palette(dark: bool, accent: u32, on_accent: u32) -> (Palette, Hsla) {
     let palette = Palette {
         dark,
         raised: pick(0x2b2d30, 0xffffff),
-        sunken: pick(0x111214, 0xececee),
+        sunken: pick(0x161719, 0xebebed),
         hover: pick(0x35373b, 0xe6e6ea),
         border: pick(0x43454a, 0xd5d5da),
         text: pick(0xdfe1e5, 0x17161c),
@@ -132,7 +136,7 @@ fn install_shortcuts(cx: &mut App) -> anyhow::Result<()> {
         }),
     ])
     .fixed(vec![FixedKey {
-        key: "ctrl-q",
+        keys: &["ctrl-q"],
         group: "App".into(),
         label: "Quit".into(),
     }])
@@ -141,10 +145,15 @@ fn install_shortcuts(cx: &mut App) -> anyhow::Result<()> {
     installed
 }
 
-fn draw(cx: &mut HeadlessAppContext, path: &str, colors: (Palette, Hsla)) -> anyhow::Result<()> {
+fn draw(
+    cx: &mut HeadlessAppContext,
+    path: &str,
+    colors: (Palette, Hsla),
+    width: f32,
+) -> anyhow::Result<()> {
     let (palette, background) = colors;
     cx.update(|cx| palette.install(cx));
-    let window = cx.open_window(size(px(900.), px(560.)), |window, cx| {
+    let window = cx.open_window(size(px(width), px(560.)), |window, cx| {
         let shortcuts = cx.new(ShortcutsPage::new);
         let settings = cx.new(|_| Settings {
             page: Page::Appearance,
@@ -199,10 +208,18 @@ fn main() -> anyhow::Result<()> {
         &mut cx,
         &format!("{directory}/dark"),
         palette(true, 0xe6b450, 0x0b0e14),
+        900.,
+    )?;
+    draw(
+        &mut cx,
+        &format!("{directory}/narrow"),
+        palette(true, 0x366ffb, 0xffffff),
+        520.,
     )?;
     draw(
         &mut cx,
         &format!("{directory}/light"),
         palette(false, 0x366ffb, 0xffffff),
+        900.,
     )
 }

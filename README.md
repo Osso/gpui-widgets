@@ -9,13 +9,13 @@ gpui-widgets = { git = "https://github.com/Osso/gpui-widgets", rev = "<commit>" 
 Mix freely with gpui-kit: the surfaces work on any styled element, and `Button` takes the same builder calls as gpui-component's.
 
 ```rust
-use gpui_widgets::{Button, Metal as _, Palette, engraved};
+use gpui_widgets::{Button, Metal as _, Palette};
 
 let p = &Palette::of(cx);
 div()
     .plate(p) // a bevelled card
     .rounded_lg()
-    .child(engraved(p, "Quick unlock", 28., p.text))
+    .child(div().text_size(dp(28.)).text_color(p.text).child("Quick unlock"))
     .child(Input::new(&self.pin).bordered(false).well(p, focused)) // gpui-kit's own input
     .child(Button::new("unlock").label("Unlock").primary().on_click(unlock))
 ```
@@ -46,13 +46,13 @@ Metal tones are worked out from the palette. Tests hold these rules for amber an
 ## Custom views
 
 - For buttons that must remain a `Div` for the caller's `.id()` and event handlers, use `button(&p, ButtonKind::Secondary, "Close", Some("esc"))`. It shares the face and sizing of `Button`. For an eased primary, call `glow(&p, button.id(id), id, true)`.
-- `icon` loads `icons/<name>.svg` from the app's `AssetSource`. Include `assets/icons/` from this repository there for `kbd` (key symbols) and callouts (`alert`). Supply any other named icons in the same directory. `shown` converts Mac modifier notation to PC key names off macOS.
+- `icon` loads `icons/<name>.svg` from the app's `AssetSource`. For `kbd`'s key symbols and the callouts, let that source fall back to `icon_asset(path)`, which has this crate's own icons. Supply any other named icons yourself. `shown` converts Mac modifier notation to PC key names off macOS.
 - Register `input::bind_keys(cx)` once or include `input::bindings()` in your own key map. Put `input::TextInput::new(cx, hint, &p)` inside a `.well(&p, focused)` container. Keep `muted` and `accent` current when changing themes.
 - Call `set_reduced_motion` on the UI thread when the desktop setting changes. `glide` documents drag sources, slots, drop listeners and the window layer.
 
 ## Settings
 
-Every app shows the same settings: `settings_panel` (pages beside their content), `highlight_row`, `interface_size_row` and `ShortcutsPage`. The app keeps and applies the highlight and the size, and adds its own rows (`group`, `row`) and pages.
+Every app shows the same settings: `SettingsPanel` (pages beside their content, above it in a narrow window), `highlight_row`, `interface_size_row` and `ShortcutsPage`. The app keeps and applies the highlight and the size, and adds its own rows (`group`, `row`) and pages.
 
 ```rust
 gpui_widgets::input::bind_keys(cx);
@@ -64,13 +64,16 @@ Shortcuts::new(vec![Shortcut {
     contexts: &["Vault"],   // none: anywhere
     action: || Box::new(Lock),
 }])
-.fixed(vec![FixedKey { key: "ctrl-q", group: "App".into(), label: "Quit".into() }])
+.fixed(vec![FixedKey { keys: &["ctrl-q"], group: "App".into(), label: "Quit".into() }])
 .install(config_dir.join("shortcuts.json"), cx)?;
 ```
 
 - `install` binds the keys, so remove the app's own `KeyBinding`s for those actions. It leaves all other bindings alone; bind those first.
 - Show keys with `shortcuts::hint("lock", cx)`, never as fixed text.
-- `install` returns an error for a file it cannot read, with the defaults bound; show it. The file is then never written over.
+- `install` returns an error that names the saved entries it left out, or the file it could not read; show it. Everything else is bound, and an unreadable file is never written over.
+- An app that keeps the changes with its other settings calls `.install_with(changes, save, cx)`. A change that `save` cannot store is not made. When that file is edited outside the app, call `shortcuts::replace(changes, cx)`.
+- `.refuse(..)` keeps keys that the app uses itself (letters that find a file) from being picked. `.last(..)` holds bindings that must win over the table's.
+- Share one `ScrollHandle` between `SettingsPanel::track_scroll` and `ShortcutsPage::track_scroll`, so Tab brings a key into view. On Escape, call `cancel_question` first; when the settings close, call `clear`.
 - A key the user picks that types something does not run in text fields. If the app has text fields of its own, name their key contexts with `.inputs(..)`.
 - `cargo run --example settings -- <directory>` draws the pages.
 

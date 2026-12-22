@@ -1,6 +1,6 @@
 //! Changing an app's keys, from the page and from its file, and the common settings rows.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::path::Path;
 use std::rc::Rc;
 
@@ -8,11 +8,12 @@ use gpui_kit::component::Root;
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{
     AnyWindowHandle, App, AppContext as _, Context, Entity, FocusHandle, InteractiveElement as _,
-    IntoElement, KeyDownEvent, KeyUpEvent, Keystroke, ParentElement as _, PlatformInput, Render,
-    Styled as _, TestAppContext, Window, actions, div, px, size,
+    IntoElement, KeyBinding, KeyDownEvent, KeyUpEvent, Keystroke, ParentElement as _,
+    PlatformInput, Render, ScrollHandle, StatefulInteractiveElement as _, Styled as _,
+    TestAppContext, Window, actions, div, px, size,
 };
 use gpui_widgets::input::TextInput;
-use gpui_widgets::shortcuts::{self, FixedKey, Shortcut, Shortcuts};
+use gpui_widgets::shortcuts::{self, Changes, FixedKey, Shortcut, Shortcuts};
 use gpui_widgets::{INTERFACE_SIZES, Palette, ShortcutsPage, interface_size_row};
 
 actions!(settings_test, [Lock, Copy, Archive]);
@@ -29,6 +30,8 @@ struct Host {
     page: Entity<ShortcutsPage>,
     field: Entity<TextInput>,
     focus: FocusHandle,
+    scroll: ScrollHandle,
+    height: f32,
     ran: Ran,
 }
 
@@ -51,7 +54,14 @@ impl Render for Host {
             .on_action(move |_: &Copy, _, _| copy())
             .on_action(move |_: &Archive, _, _| archive())
             .child(self.field.clone())
-            .child(self.page.clone())
+            .child(
+                div()
+                    .id("scroller")
+                    .h(px(self.height))
+                    .overflow_y_scroll()
+                    .track_scroll(&self.scroll)
+                    .child(self.page.clone()),
+            )
     }
 }
 
@@ -71,18 +81,21 @@ fn shortcut(
     }
 }
 
-fn install(path: &Path, cx: &mut App) -> anyhow::Result<()> {
+fn table() -> Shortcuts {
     Shortcuts::new(vec![
         shortcut("lock", "Lock", &["ctrl-l"], || Box::new(Lock)),
         shortcut("copy", "Copy password", &["ctrl-1"], || Box::new(Copy)),
         shortcut("archive", "Archive", &["g a"], || Box::new(Archive)),
     ])
     .fixed(vec![FixedKey {
-        key: "ctrl-q",
+        keys: &["ctrl-q"],
         group: "App".into(),
         label: "Quit".into(),
     }])
-    .install(path, cx)
+}
+
+fn install(path: &Path, cx: &mut App) -> anyhow::Result<()> {
+    table().install(path, cx)
 }
 
 struct TestApp {
@@ -92,10 +105,14 @@ struct TestApp {
 }
 
 fn open(path: &Path, cx: &mut TestAppContext) -> TestApp {
+    open_with(cx, |cx| install(path, cx).unwrap())
+}
+
+fn open_with(cx: &mut TestAppContext, install: impl FnOnce(&mut App)) -> TestApp {
     cx.update(|cx| {
         gpui_kit::init(cx);
         gpui_widgets::input::bind_keys(cx);
-        install(path, cx).unwrap();
+        install(cx);
     });
     let ran = Ran::default();
     let shared = ran.clone();
@@ -106,6 +123,8 @@ fn open(path: &Path, cx: &mut TestAppContext) -> TestApp {
             page: cx.new(ShortcutsPage::new),
             field: cx.new(|cx| TextInput::new(cx, "Note", &p)),
             focus: cx.focus_handle(),
+            scroll: ScrollHandle::new(),
+            height: 600.,
             ran: shared,
         });
         view.read(cx).focus.clone().focus(window, cx);
@@ -166,6 +185,11 @@ impl TestApp {
         cx.run_until_parked();
     }
 
+    fn focused(&self, cx: &mut TestAppContext) -> Option<FocusHandle> {
+        cx.update_window(self.window, |_, window, cx| window.focused(cx))
+            .unwrap()
+    }
+
     fn hint(&self, id: &str, cx: &mut TestAppContext) -> String {
         cx.update(|cx| shortcuts::hint(id, cx).to_string())
     }
@@ -203,16 +227,12 @@ fn recording_from_the_keyboard_keeps_the_focus_on_the_key(cx: &mut TestAppContex
     let app = open(&dir.path().join("shortcuts.json"), cx);
     // The search, then the key of Lock: Reset all is off, and the note takes no Tab.
     app.press("tab tab", cx);
-    let focused = |cx: &mut TestAppContext| {
-        cx.update_window(app.window, |_, window, cx| window.focused(cx))
-            .unwrap()
-    };
-    let before = focused(cx);
+    let before = app.focused(cx);
     assert!(before.is_some());
     app.press_and_release("enter", cx);
     app.press("f8", cx);
     assert_eq!(app.hint("lock", cx), "F8");
-    assert_eq!(focused(cx), before);
+    assert_eq!(app.focused(cx), before);
     app.press("f8", cx);
     assert_eq!(app.ran.lock.get(), 1);
 }
@@ -347,4 +367,176 @@ fn the_interface_size_moves_by_a_step_and_stops_at_the_end(cx: &mut TestAppConte
     assert_eq!(step("size-larger"), 130);
     assert_eq!(step("size-larger"), 130);
     assert_eq!(step("size-smaller"), 125);
+}
+
+fn changes(entries: &[(&str, &[&str])]) -> Changes {
+    let keys = |keys: &[&str]| keys.iter().map(|key| key.to_string()).collect();
+    entries
+        .iter()
+        .map(|(id, k)| (id.to_string(), keys(k)))
+        .collect()
+}
+
+#[gpui_kit::test]
+fn an_app_can_keep_the_changes_and_one_it_cannot_save_is_not_made(cx: &mut TestAppContext) {
+    let saved = Rc::new(RefCell::new(None));
+    let kept = saved.clone();
+    let app = open_with(cx, |cx| {
+        let save = move |next: &Changes, _: &mut App| {
+            anyhow::ensure!(!next.contains_key("copy"), "The disk is full");
+            kept.replace(Some(next.clone()));
+            Ok(())
+        };
+        let start = changes(&[("lock", &["ctrl-k"])]);
+        table().install_with(start, save, cx).unwrap();
+    });
+    assert_eq!(app.hint("lock", cx), "Ctrl+K");
+    cx.update(|cx| shortcuts::rebind("lock", "f8", cx)).unwrap();
+    assert_eq!(*saved.borrow(), Some(changes(&[("lock", &["f8"])])));
+    let error = cx.update(|cx| shortcuts::rebind("copy", "f9", cx).unwrap_err());
+    assert_eq!(error.to_string(), "The disk is full");
+    assert_eq!(app.hint("copy", cx), "Ctrl+1");
+}
+
+#[gpui_kit::test]
+fn changes_from_outside_take_effect_at_once(cx: &mut TestAppContext) {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("shortcuts.json");
+    let app = open(&path, cx);
+    // Lock and Copy trade keys.
+    let trade = changes(&[("lock", &["ctrl-1"]), ("copy", &["ctrl-l"])]);
+    cx.update(|cx| shortcuts::replace(trade, cx)).unwrap();
+    app.press("ctrl-1", cx);
+    assert_eq!((app.ran.lock.get(), app.ran.copy.get()), (1, 0));
+    app.press("ctrl-l", cx);
+    assert_eq!((app.ran.lock.get(), app.ran.copy.get()), (1, 1));
+    assert!(!path.exists());
+}
+
+#[gpui_kit::test]
+fn saved_entries_that_cannot_be_used_are_named_and_the_rest_works(cx: &mut TestAppContext) {
+    let dir = tempfile::tempdir().unwrap();
+    let app = open(&dir.path().join("shortcuts.json"), cx);
+    let bad = changes(&[
+        ("archive", &["ctrl-nokey-x", "f7"]),
+        ("copy", &["ctrl-q"]),
+        ("gone", &["f6"]),
+        ("lock", &["f7"]),
+    ]);
+    let error = cx.update(|cx| shortcuts::replace(bad, cx).unwrap_err());
+    let error = error.to_string();
+    for part in [
+        "ctrl-nokey-x is not a key (archive)",
+        "Ctrl+Q is always Quit. (copy)",
+        "there is no action gone",
+        "f7 is set for both archive and lock",
+    ] {
+        assert!(error.contains(part), "{part} is not in: {error}");
+    }
+    app.press("f7", cx);
+    assert_eq!((app.ran.archive.get(), app.ran.lock.get()), (1, 0));
+}
+
+#[gpui_kit::test]
+fn a_key_the_app_refuses_is_refused_at_its_first_step(cx: &mut TestAppContext) {
+    let app = open_with(cx, |cx| {
+        let plain = |key: &str| (key.len() == 1).then(|| "Letters find files.".into());
+        table()
+            .refuse(plain)
+            .install_with(Changes::new(), |_, _| Ok(()), cx)
+            .unwrap();
+    });
+    app.click(("lock", 0_usize), cx);
+    app.press("g", cx);
+    // No wait for a second step: the app has its keys back.
+    app.press("ctrl-l", cx);
+    assert_eq!(app.ran.lock.get(), 1);
+    assert_eq!(app.hint("lock", cx), "Ctrl+L");
+}
+
+#[gpui_kit::test]
+fn a_default_that_a_field_also_uses_can_be_recorded_again(cx: &mut TestAppContext) {
+    let app = open_with(cx, |cx| {
+        let all = shortcut("all", "Select all", &["ctrl-a"], || Box::new(Copy));
+        let table = Shortcuts::new(vec![all]);
+        table
+            .install_with(Changes::new(), |_, _| Ok(()), cx)
+            .unwrap();
+    });
+    app.record("all", "f8", cx);
+    assert_eq!(app.hint("all", cx), "F8");
+    app.record("all", "ctrl-a", cx);
+    assert_eq!(app.hint("all", cx), "Ctrl+A");
+}
+
+#[gpui_kit::test]
+fn bindings_kept_last_still_win_after_a_change(cx: &mut TestAppContext) {
+    let app = open_with(cx, |cx| {
+        let last = vec![KeyBinding::new("f8", Archive, Some("App"))];
+        table()
+            .last(last)
+            .install_with(Changes::new(), |_, _| Ok(()), cx)
+            .unwrap();
+    });
+    app.record("lock", "f8", cx);
+    app.press("f8", cx);
+    assert_eq!((app.ran.archive.get(), app.ran.lock.get()), (1, 0));
+}
+
+#[gpui_kit::test]
+fn an_answered_question_gives_the_keyboard_back_to_the_key(cx: &mut TestAppContext) {
+    let dir = tempfile::tempdir().unwrap();
+    let app = open(&dir.path().join("shortcuts.json"), cx);
+    app.press("tab tab", cx);
+    let key = app.focused(cx);
+    app.click(("lock", 0_usize), cx);
+    app.press("ctrl-1", cx);
+    let page = app.host.read_with(cx, |host, _| host.page.clone());
+    let cancel = |cx: &mut TestAppContext| {
+        cx.update_window(app.window, |_, window, cx| {
+            page.update(cx, |page, cx| page.cancel_question(window, cx))
+        })
+        .unwrap()
+    };
+    assert!(cancel(cx));
+    assert!(!cancel(cx));
+    assert_eq!(app.focused(cx), key);
+
+    app.record("lock", "ctrl-1", cx);
+    app.click("shortcut-confirm", cx);
+    assert_eq!(app.focused(cx), key);
+    app.click(("lock", 1_usize), cx);
+    assert_eq!(app.hint("lock", cx), "Ctrl+L");
+    assert_eq!(app.focused(cx), key);
+}
+
+#[gpui_kit::test]
+fn a_key_the_keyboard_moves_to_is_scrolled_into_view(cx: &mut TestAppContext) {
+    let dir = tempfile::tempdir().unwrap();
+    let app = open(&dir.path().join("shortcuts.json"), cx);
+    let scroll = app.host.read_with(cx, |host, _| host.scroll.clone());
+    app.host.update(cx, |host, cx| {
+        host.height = 160.;
+        let scroll = host.scroll.clone();
+        host.page.update(cx, |page, _| page.track_scroll(&scroll));
+        cx.notify();
+    });
+    let steps = |keys: &str, cx: &mut TestAppContext| {
+        app.press(keys, cx);
+        cx.update_window(app.window, |_, window, cx| window.draw(cx).clear(cx))
+            .unwrap();
+        scroll.offset().y
+    };
+    // The search, then the keys of Lock, Copy password and Archive.
+    assert_eq!(steps("tab", cx), px(0.));
+    let low = steps("tab tab tab", cx);
+    assert!(low < px(0.), "Archive stayed out of view");
+    assert!(steps("shift-tab shift-tab", cx) > low);
+}
+
+#[test]
+fn the_librarys_icons_are_there_for_the_app_to_serve() {
+    let svg = gpui_widgets::icon_asset("icons/key-up.svg").unwrap();
+    assert!(svg.starts_with(b"<svg"));
+    assert_eq!(gpui_widgets::icon_asset("icons/other.svg"), None);
 }

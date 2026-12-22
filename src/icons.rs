@@ -1,5 +1,33 @@
 use crate::{OwnPress, Palette, dp, mono};
 use gpui_kit::{Div, FontWeight, Hsla, SharedString, Svg, div, prelude::*, svg, white};
+/// The library's own icons ("icons/key-up.svg"), for the app's `AssetSource` to answer
+/// with where it has no file of that name.
+pub fn icon_asset(path: &str) -> Option<&'static [u8]> {
+    macro_rules! icons {
+        ($($name:literal),*) => {
+            match path.strip_prefix("icons/")?.strip_suffix(".svg")? {
+                $($name => Some(include_bytes!(concat!("../assets/icons/", $name, ".svg"))),)*
+                _ => None,
+            }
+        };
+    }
+    icons!(
+        "alert",
+        "key-backspace",
+        "key-command",
+        "key-delete",
+        "key-down",
+        "key-enter",
+        "key-left",
+        "key-option",
+        "key-right",
+        "key-shift",
+        "key-tab",
+        "key-up",
+        "up"
+    )
+}
+
 pub fn icon(name: &str, size: f32, color: Hsla) -> Svg {
     svg()
         .path(SharedString::from(format!("icons/{name}.svg")))

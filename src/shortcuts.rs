@@ -4,6 +4,7 @@
 use std::collections::BTreeMap;
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 
 use crate::input::OS;
 use anyhow::{Context as _, Result, bail};
@@ -30,23 +31,26 @@ pub struct Shortcut {
 /// A key that stays as it is, listed so nobody looks for it and refused for anything else.
 #[derive(Clone)]
 pub struct FixedKey {
-    pub key: &'static str,
+    /// One key, or several that belong together (the arrows).
+    pub keys: &'static [&'static str],
     pub group: SharedString,
     pub label: SharedString,
 }
 
 /// Keys changed from their defaults, by action. An empty list: no key at all.
-type Changes = BTreeMap<String, Vec<String>>;
+pub type Changes = BTreeMap<String, Vec<String>>;
+
+type Save = Rc<dyn Fn(&Changes, &mut App) -> Result<()>>;
 
 /// The app's table of keys. Build it once at start and [`install`](Self::install) it.
 pub struct Shortcuts {
     table: Vec<Shortcut>,
     fixed: Vec<FixedKey>,
     inputs: &'static [&'static str],
-    path: PathBuf,
+    refuse: fn(&str) -> Option<SharedString>,
+    last: Vec<KeyBinding>,
+    save: Save,
     changes: Changes,
-    /// Why the file could not be read; it is then never written over.
-    unreadable: Option<String>,
 }
 
 impl Global for Shortcuts {}
@@ -70,9 +74,10 @@ impl Shortcuts {
             table,
             fixed: Vec::new(),
             inputs: &["Input", "TextInput"],
-            path: PathBuf::new(),
+            refuse: |_| None,
+            last: Vec::new(),
+            save: Rc::new(|_, _| Ok(())),
             changes: Changes::new(),
-            unreadable: None,
         }
     }
 
@@ -89,19 +94,93 @@ impl Shortcuts {
         self
     }
 
-    /// Binds the table's keys with the changes saved in `path`. Bind the toolkit's and the
-    /// text fields' keys first. A file that cannot be read is an error: the defaults are
-    /// bound, and the file is left as it is.
-    pub fn install(mut self, path: impl Into<PathBuf>, cx: &mut App) -> Result<()> {
-        self.path = path.into();
-        let read = read(&self.path);
-        if let Ok(changes) = &read {
-            self.changes = changes.clone();
+    /// Why the app cannot use a key ("ctrl-l", or the first step of two), or `None`. For an
+    /// app where plain letters or arrows do something of their own.
+    pub fn refuse(mut self, refuse: fn(&str) -> Option<SharedString>) -> Self {
+        self.refuse = refuse;
+        self
+    }
+
+    /// Bindings that must stay behind the table's, where they win at the same depth.
+    pub fn last(mut self, bindings: Vec<KeyBinding>) -> Self {
+        self.last = bindings.into_iter().map(|b| b.with_meta(OURS)).collect();
+        self
+    }
+
+    /// Binds the table's keys with the changes saved in the JSON file `path`. Bind the
+    /// toolkit's and the text fields' keys first. The error is for the user: it names what
+    /// in the file cannot be used. The rest is in effect, and a file that is not JSON at
+    /// all is never written over.
+    pub fn install(self, path: impl Into<PathBuf>, cx: &mut App) -> Result<()> {
+        let path = path.into();
+        match read(&path) {
+            Ok(changes) => self.install_with(changes, move |next, _| write(&path, next), cx),
+            Err(error) => {
+                let why = format!("Correct or remove the shortcuts file first. {error:#}");
+                self.install_with(Changes::new(), move |_, _| bail!("{why}"), cx)?;
+                Err(error)
+            }
         }
-        self.unreadable = read.as_ref().err().map(|error| format!("{error:#}"));
+    }
+
+    /// `install` for an app that keeps the changes with its other settings: `save` stores
+    /// them, and a change it cannot store is not made. Same error as `install`.
+    pub fn install_with(
+        mut self,
+        changes: Changes,
+        save: impl Fn(&Changes, &mut App) -> Result<()> + 'static,
+        cx: &mut App,
+    ) -> Result<()> {
+        self.save = Rc::new(save);
+        let problems = self.take_changes(changes, cx)?;
         self.bind(cx)?;
         cx.set_global(self);
-        read.map(|_| ())
+        complain(&problems)
+    }
+
+    /// Puts saved changes in effect, leaving out what cannot be: returns that, in words.
+    fn take_changes(&mut self, saved: Changes, cx: &App) -> Result<Vec<String>> {
+        self.changes = Changes::new();
+        let mut problems = Vec::new();
+        let mut done: Vec<String> = Vec::new();
+        for (id, keys) in saved {
+            if self.find(&id).is_err() {
+                problems.push(format!("there is no action {id}"));
+                continue;
+            }
+            let mut usable = Vec::new();
+            for key in keys {
+                match self.usable(&id, &key, &done, cx)? {
+                    Ok(key) => usable.push(key),
+                    Err(problem) => problems.push(problem),
+                }
+            }
+            self.changes = self.giving(&id, usable)?;
+            done.push(id);
+        }
+        Ok(problems)
+    }
+
+    /// `key` in one spelling when a saved change may give it to `id`, or why not. The
+    /// actions in `done` keep the keys they were given before.
+    fn usable(
+        &self,
+        id: &str,
+        key: &str,
+        done: &[String],
+        cx: &App,
+    ) -> Result<Result<String, String>> {
+        let Some(normal) = normalize(key) else {
+            return Ok(Err(format!("{key} is not a key ({id})")));
+        };
+        Ok(match self.taken(id, &normal, cx)? {
+            Taken::Refused(why) => Err(format!("{why} ({id})")),
+            Taken::Used(others) => match others.iter().find(|o| done.iter().any(|d| d == *o)) {
+                Some(other) => Err(format!("{key} is set for both {other} and {id}")),
+                None => Ok(normal),
+            },
+            Taken::Free => Ok(normal),
+        })
     }
 
     fn find(&self, id: &str) -> Result<&Shortcut> {
@@ -161,15 +240,12 @@ impl Shortcuts {
 
     /// What stands in the way of giving `key` (normalized) to `id`.
     pub(crate) fn taken(&self, id: &str, key: &str, cx: &App) -> Result<Taken> {
-        let fixed = self
-            .fixed
-            .iter()
-            .find(|fixed| normalize(fixed.key).is_some_and(|fixed| clash(&fixed, key)));
-        if let Some(fixed) = fixed {
-            let why = format!("{} is always {}.", glyph(key), fixed.label);
-            return Ok(Taken::Refused(why.into()));
+        if let Some(why) = self.refused(key) {
+            return Ok(Taken::Refused(why));
         }
-        if !types_something(key) && self.edits_text(key, cx)? {
+        // An action's own keys work beside text fields already: the app put them there.
+        let own = defaults(self.find(id)?).iter().any(|own| own == key);
+        if !own && !types_something(key) && self.edits_text(key, cx)? {
             let why = format!("{} is used for editing text.", glyph(key));
             return Ok(Taken::Refused(why.into()));
         }
@@ -178,6 +254,19 @@ impl Shortcuts {
             Taken::Free
         } else {
             Taken::Used(others)
+        })
+    }
+
+    /// Why nothing may have `key`, or keys that start with it when it is a first step.
+    pub(crate) fn refused(&self, key: &str) -> Option<SharedString> {
+        let first = key.split(' ').next().unwrap_or_default();
+        let fixed = |fixed: &&FixedKey| {
+            let mut keys = fixed.keys.iter().filter_map(|key| normalize(key));
+            keys.any(|fixed| clash(&fixed, key))
+        };
+        (self.refuse)(first).or_else(|| {
+            let fixed = self.fixed.iter().find(fixed)?;
+            Some(format!("{} is always {}.", glyph(key), fixed.label).into())
         })
     }
 
@@ -225,6 +314,7 @@ impl Shortcuts {
                 bindings.extend(self.bindings_of(shortcut, &key, cx)?);
             }
         }
+        bindings.extend(self.last.iter().cloned());
         cx.clear_key_bindings();
         cx.bind_keys(bindings);
         Ok(())
@@ -291,13 +381,29 @@ pub fn reset_all(cx: &mut App) -> Result<()> {
     apply(Changes::new(), cx)
 }
 
+/// Puts changes made outside the app in effect (its settings file was edited), without
+/// saving them. Same error as [`Shortcuts::install`].
+pub fn replace(changes: Changes, cx: &mut App) -> Result<()> {
+    let problems = cx.update_global::<Shortcuts, _>(|shortcuts, cx| {
+        let problems = shortcuts.take_changes(changes, cx)?;
+        shortcuts.bind(cx)?;
+        anyhow::Ok(problems)
+    })?;
+    cx.refresh_windows();
+    complain(&problems)
+}
+
+fn complain(problems: &[String]) -> Result<()> {
+    if !problems.is_empty() {
+        bail!("Some saved shortcuts are not used: {}", problems.join("; "));
+    }
+    Ok(())
+}
+
 /// Saves `next`, then binds it: a change that could not be saved is not made.
 fn apply(next: Changes, cx: &mut App) -> Result<()> {
-    let shortcuts = cx.global::<Shortcuts>();
-    if let Some(why) = &shortcuts.unreadable {
-        bail!("Correct or remove the shortcuts file first. {why}");
-    }
-    write(&shortcuts.path, &next)?;
+    let save = cx.global::<Shortcuts>().save.clone();
+    save(&next, cx)?;
     cx.update_global::<Shortcuts, _>(|shortcuts, cx| {
         shortcuts.changes = next;
         shortcuts.bind(cx)
@@ -307,22 +413,13 @@ fn apply(next: Changes, cx: &mut App) -> Result<()> {
 }
 
 fn read(path: &Path) -> Result<Changes> {
-    let bytes = match std::fs::read(path) {
-        Ok(bytes) => bytes,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Changes::new()),
-        Err(error) => return Err(error).with_context(|| format!("Read {}", path.display())),
-    };
-    let saved: Changes =
-        serde_json::from_slice(&bytes).with_context(|| format!("Read {}", path.display()))?;
-    saved
-        .into_iter()
-        .map(|(id, keys)| {
-            let keys: Option<Vec<String>> = keys.iter().map(|key| normalize(key)).collect();
-            let keys =
-                keys.with_context(|| format!("{}: {id} has a key that is none", path.display()))?;
-            Ok((id, keys))
-        })
-        .collect()
+    match std::fs::read(path) {
+        Ok(bytes) => {
+            serde_json::from_slice(&bytes).with_context(|| format!("Read {}", path.display()))
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(Changes::new()),
+        Err(error) => Err(error).with_context(|| format!("Read {}", path.display())),
+    }
 }
 
 fn write(path: &Path, changes: &Changes) -> Result<()> {

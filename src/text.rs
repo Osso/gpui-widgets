@@ -1,34 +1,8 @@
 //! Small text pieces.
 
-use gpui_kit::{Div, FontWeight, Hsla, ParentElement as _, SharedString, Styled as _, div, px};
-use gpui_kit::{black, white};
+use gpui_kit::{Div, FontWeight, Hsla, ParentElement as _, SharedString, Styled as _, div};
 
 use crate::{Palette, dp};
-
-/// `text` cut into metal. GPUI has no text shadow, so a shaded copy sits one pixel off the
-/// words: above them on dark metal, below them on light.
-pub fn engraved(p: &Palette, text: impl Into<SharedString>, size: f32, color: Hsla) -> Div {
-    let text = text.into();
-    let (offset, shade) = if p.dark {
-        (-1., black().opacity(0.7))
-    } else {
-        (1., white().opacity(0.9))
-    };
-    div()
-        .relative()
-        .text_size(dp(size))
-        .text_color(color)
-        .child(
-            div()
-                .absolute()
-                .top(px(offset))
-                .left_0()
-                .size_full()
-                .text_color(shade)
-                .child(text.clone()),
-        )
-        .child(div().relative().child(text))
-}
 
 pub fn mono(p: &Palette, text: impl Into<SharedString>, color: Hsla) -> Div {
     div()

@@ -26,8 +26,8 @@ use gpui_kit::component::Root;
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::*;
 use gpui_widgets::{
-    Button, Metal as _, Palette, Switch, dp, engraved, kbd, list_row, meta, overline, pill,
-    segmented, tooltip,
+    Button, Metal as _, Palette, Switch, dp, kbd, list_row, meta, overline, pill, segmented,
+    tooltip,
 };
 
 struct Gallery {
@@ -56,14 +56,24 @@ impl Gallery {
             .p(dp(32.))
             .gap(dp(12.))
             .items_center()
-            .child(engraved(p, "LOCKED", 11., p.accent_text()))
-            .child(engraved(p, "Quick unlock", 28., p.text))
-            .child(engraved(
-                p,
-                "The vault stays open behind this screen",
-                14.,
-                p.text_secondary,
-            ))
+            .child(
+                div()
+                    .text_size(dp(11.))
+                    .text_color(p.accent_text())
+                    .child("LOCKED"),
+            )
+            .child(
+                div()
+                    .text_size(dp(28.))
+                    .text_color(p.text)
+                    .child("Quick unlock"),
+            )
+            .child(
+                div()
+                    .text_size(dp(14.))
+                    .text_color(p.text_secondary)
+                    .child("The vault stays open behind this screen"),
+            )
             .child(
                 div()
                     .w(dp(220.))
@@ -276,7 +286,7 @@ fn palette(dark: bool, accent: u32, on_accent: u32) -> (Palette, Hsla) {
     let palette = Palette {
         dark,
         raised: pick(0x2b2d30, 0xffffff),
-        sunken: pick(0x111214, 0xececee),
+        sunken: pick(0x161719, 0xebebed),
         hover: pick(0x35373b, 0xe6e6ea),
         border: pick(0x43454a, 0xd5d5da),
         text: pick(0xdfe1e5, 0x17161c),
