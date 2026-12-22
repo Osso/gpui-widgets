@@ -164,7 +164,7 @@ pub fn avatar_ring(size: f32) -> Div {
         .border_color(white().opacity(0.18))
 }
 /// A square icon button. On hover the background lights up and the icon brightens; give it
-/// an id and `.press(t)` for the pressed state.
+/// `.press(t)` for the pressed state.
 ///
 /// `label` names the button for accessibility: say what a press does.
 pub fn icon_button(

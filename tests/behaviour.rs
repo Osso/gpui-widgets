@@ -266,13 +266,25 @@ fn settings_say_which_page_and_highlight_are_picked(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn rows_and_icon_buttons_report_a_role_and_a_name(cx: &mut TestAppContext) {
-    use gpui_kit::{Role, StatefulInteractiveElement as _};
+    use gpui_kit::{Role, StatefulInteractiveElement as _, TestSupportExt as _};
     let (_, cx) = show(cx, |_, cx| {
         let p = Palette::of(cx);
         div()
-            .child(icon_button(&p, "star", "star", "Add star").on_click(|_, _, _| {}))
-            .child(list_row("inbox", &p, "Inbox", true).on_click(|_, _, _| {}))
-            .child(list_row("home", &p, "Home", false).role(Role::Link))
+            .child(
+                icon_button(&p, "star", "star", "Add star")
+                    .on_click(|_, _, _| {})
+                    .test_support(),
+            )
+            .child(
+                list_row("inbox", &p, "Inbox", true)
+                    .on_click(|_, _, _| {})
+                    .test_support(),
+            )
+            .child(
+                list_row("home", &p, "Home", false)
+                    .role(Role::Link)
+                    .test_support(),
+            )
             .into_any_element()
     });
     cx.update(|window, _| {
