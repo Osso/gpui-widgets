@@ -172,7 +172,7 @@ impl<T: Copy + PartialEq + 'static> RenderOnce for SettingsPanel<T> {
                     .min_w_0()
                     .truncate()
                     .text_size(dp(20.))
-                    .line_height(relative(1.25))
+                    .line_height(relative(crate::LINE))
                     .font_weight(FontWeight::SEMIBOLD)
                     .child(title),
             )
@@ -228,7 +228,7 @@ fn page_button<T>(p: &Palette, index: usize, page: SettingsPage<T>, on: bool) ->
         .border_color(transparent_black())
         .text_size(dp(14.))
         // The base button's own line is only as tall as the text, and the label is clipped to it.
-        .line_height(relative(1.25))
+        .line_height(relative(crate::LINE))
         .text_color(if on { p.text } else { p.text_secondary })
         .when(on, |button| {
             button.selected_bar(p).font_weight(FontWeight::MEDIUM)

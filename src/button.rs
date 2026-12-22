@@ -264,7 +264,7 @@ fn faced<E: InteractiveElement + Styled + gpui_kit::prelude::FluentBuilder>(
         .h(dp(height))
         .rounded(dp(radius))
         .text_size(dp(text))
-        .line_height(relative(1.25))
+        .line_height(relative(crate::LINE))
         .font_weight(FontWeight::MEDIUM)
         .whitespace_nowrap()
         .map(|button| {

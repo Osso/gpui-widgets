@@ -51,6 +51,10 @@ pub use text::{kbd, meta, mono, overline, pill};
 
 use gpui_kit::{Rems, rems};
 
+/// The line of a label that is clipped to its box: tall enough for the descenders of fonts
+/// with tall lines (Noto Sans needs 1.36).
+pub(crate) const LINE: f32 = 1.4;
+
 /// `points` at the default 16 px text size, scaled with the window's rem size.
 pub fn dp(points: f32) -> Rems {
     rems(points / 16.)
