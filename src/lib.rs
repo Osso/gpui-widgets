@@ -40,7 +40,7 @@ pub mod tooltip;
 
 pub use button::{Button, Size, button};
 pub use color::{contrast, mix, readable};
-pub use controls::{Switch, list_row, segmented};
+pub use controls::{Switch, list_row, segmented, segmented_width};
 pub use metal::{Look, Metal, Tone, key_fill};
 pub use palette::Palette;
 pub use settings::{

@@ -135,7 +135,7 @@ pub fn segmented<T: Copy + PartialEq + 'static>(
     let pick = Rc::new(pick);
     div()
         .flex()
-        .p(dp(3.))
+        .p(dp(GROOVE_PADDING))
         .rounded(dp(8.))
         .groove(p, p.sunken)
         .children(
@@ -149,6 +149,23 @@ pub fn segmented<T: Copy + PartialEq + 'static>(
                 }),
         )
 }
+
+/// The width `segmented` takes for `labels`, in design points, to choose another control
+/// where it does not fit. `measure` gives the width of a text in medium weight at a size.
+pub fn segmented_width<'a>(
+    labels: impl IntoIterator<Item = &'a str>,
+    measure: impl Fn(&str, f32) -> f32,
+) -> f32 {
+    let options: f32 = labels
+        .into_iter()
+        .map(|label| measure(label, SEGMENT_TEXT).ceil() + 2. * (SEGMENT_PADDING + 1.))
+        .sum();
+    options + 2. * (GROOVE_PADDING + 1.)
+}
+
+const GROOVE_PADDING: f32 = 3.;
+const SEGMENT_PADDING: f32 = 12.;
+const SEGMENT_TEXT: f32 = 13.;
 
 fn segment(id: ElementId, p: &Palette, label: SharedString, on: bool) -> BaseButton {
     let (hover, around) = (p.hover, ring(p));
@@ -164,11 +181,11 @@ fn segment(id: ElementId, p: &Palette, label: SharedString, on: bool) -> BaseBut
         .items_center()
         .justify_center()
         .h(dp(26.))
-        .px(dp(12.))
+        .px(dp(SEGMENT_PADDING))
         .rounded(dp(6.))
         .border_1()
         .border_color(gpui_kit::transparent_black())
-        .text_size(dp(13.))
+        .text_size(dp(SEGMENT_TEXT))
         .font_weight(FontWeight::MEDIUM)
         .whitespace_nowrap()
         .text_color(if on { p.text } else { p.text_secondary })

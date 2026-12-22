@@ -8,7 +8,7 @@ use gpui_kit::{
 };
 use gpui_widgets::{
     Button, Palette, SettingsPage, SettingsPanel, Switch, highlight_row, icon_button, list_row,
-    segmented,
+    segmented, segmented_width,
 };
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -299,6 +299,45 @@ fn rows_and_icon_buttons_report_a_role_and_a_name(cx: &mut TestAppContext) {
             assert_eq!(item.label(), Some(label), "{id}");
             assert_eq!(item.selected(), selected, "{id}");
         }
+    });
+}
+
+#[gpui_kit::test]
+fn a_segmented_control_is_as_wide_as_it_says(cx: &mut TestAppContext) {
+    use gpui_kit::{FontWeight, InteractiveElement as _, TestSupportExt as _};
+    const LABELS: [&str; 3] = ["3 months", "2 years", "Everything"];
+    let (_, cx) = show(cx, |_, cx| {
+        let options = LABELS.map(|label| (label, label.into()));
+        segmented("keep", &Palette::of(cx), options, "2 years", |_, _, _| {})
+            .id("whole")
+            .flex_none()
+            .test_support()
+            .into_any_element()
+    });
+    cx.update(|window, _| {
+        let drawn = gpui_kit::base::test_support::find(window, &[], &"whole".into())
+            .expect("rendered control")
+            .bounds()
+            .size
+            .width;
+        let mut medium = window.text_style().font();
+        medium.weight = FontWeight::MEDIUM;
+        let said = segmented_width(LABELS, |label, size| {
+            let run = gpui_kit::TextRun {
+                len: label.len(),
+                font: medium.clone(),
+                ..Default::default()
+            };
+            window
+                .text_system()
+                .shape_line(label.into(), px(size), &[run], None)
+                .width()
+                .into()
+        });
+        assert!(
+            (said - f32::from(drawn)).abs() <= LABELS.len() as f32,
+            "said {said}, drawn {drawn:?}"
+        );
     });
 }
 

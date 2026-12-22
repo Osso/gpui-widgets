@@ -135,11 +135,29 @@ fn install_shortcuts(cx: &mut App) -> anyhow::Result<()> {
             Box::new(CopyPassword)
         }),
     ])
-    .fixed(vec![FixedKey {
-        keys: &["ctrl-q"],
-        group: "App".into(),
-        label: "Quit".into(),
-    }])
+    .fixed(vec![
+        FixedKey {
+            keys: &["ctrl-q"],
+            group: "App".into(),
+            label: "Quit".into(),
+        },
+        FixedKey {
+            keys: &[
+                "up",
+                "down",
+                "left",
+                "right",
+                "home",
+                "end",
+                "pageup",
+                "pagedown",
+                "ctrl-home",
+                "ctrl-end",
+            ],
+            group: "App".into(),
+            label: "Move in a list of items".into(),
+        },
+    ])
     .install(&file, cx);
     std::fs::remove_file(file)?;
     installed
@@ -153,7 +171,7 @@ fn draw(
 ) -> anyhow::Result<()> {
     let (palette, background) = colors;
     cx.update(|cx| palette.install(cx));
-    let window = cx.open_window(size(px(width), px(560.)), |window, cx| {
+    let window = cx.open_window(size(px(width), px(740.)), |window, cx| {
         let shortcuts = cx.new(ShortcutsPage::new);
         let settings = cx.new(|_| Settings {
             page: Page::Appearance,

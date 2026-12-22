@@ -328,7 +328,11 @@ impl ShortcutsPage {
 
     fn line(&mut self, p: &Palette, line: Line, cx: &mut Context<Self>) -> AnyElement {
         let Some(id) = line.id else {
-            let keys = key_caps(p, &line.keys);
+            // Many keys take more lines and leave the label its room.
+            let keys = key_caps(p, &line.keys)
+                .flex_wrap()
+                .justify_end()
+                .max_w(gpui_kit::relative(0.6));
             return entry(line.label).child(keys).into_any_element();
         };
         let reset = line.changed.then(|| {

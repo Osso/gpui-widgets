@@ -47,6 +47,7 @@ Metal tones are worked out from the palette. Tests hold these rules for amber an
 
 - For buttons that must remain a `Div` for the caller's `.id()` and event handlers, use `button(&p, ButtonKind::Secondary, "Close", Some("esc"))`. It shares the face and sizing of `Button`. For an eased primary, call `glow(&p, button.id(id), id, true)`.
 - `list_row`, `icon_button` and `icon_button_nudged` take the name that accessibility clients read and set the role. `button` is only a face: give it an id, `.role(Role::Button)` and `.aria_label(..)`. An icon-only `Button` takes its name from `.tooltip(..)` or `.accessibility_label(..)`.
+- `segmented` does not wrap. Where the options can be wider than the row, compare `segmented_width(..)` with the room and show a list instead.
 - `icon` loads `icons/<name>.svg` from the app's `AssetSource`. For `kbd`'s key symbols and the callouts, let that source fall back to `icon_asset(path)`, which has this crate's own icons. Supply any other named icons yourself. `shown` converts Mac modifier notation to PC key names off macOS.
 - Register `input::bind_keys(cx)` once or include `input::bindings()` in your own key map. Put `input::TextInput::new(cx, hint, &p)` inside a `.well(&p, focused)` container. Keep `muted` and `accent` current when changing themes.
 - Call `set_reduced_motion` on the UI thread when the desktop setting changes. `glide` documents drag sources, slots, drop listeners and the window layer.
