@@ -172,6 +172,7 @@ impl<T: Copy + PartialEq + 'static> RenderOnce for SettingsPanel<T> {
                     .min_w_0()
                     .truncate()
                     .text_size(dp(20.))
+                    .line_height(relative(1.25))
                     .font_weight(FontWeight::SEMIBOLD)
                     .child(title),
             )
