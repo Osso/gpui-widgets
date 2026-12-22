@@ -245,7 +245,7 @@ fn button_label(label: SharedString) -> gpui_kit::Div {
     div().min_w_0().truncate().child(label)
 }
 
-fn faced<E: InteractiveElement + Styled>(
+fn faced<E: InteractiveElement + Styled + gpui_kit::prelude::FluentBuilder>(
     base: E,
     p: &Palette,
     tone: Tone,
