@@ -5,7 +5,7 @@ use gpui_kit::{App, Global, Hsla, SharedString};
 use crate::color::readable;
 use crate::metal::plate_ends;
 
-/// The colours of one surface. Everything else (metal tones, edges, engraving) is worked
+/// The colours of one surface. Everything else (metal tones, edges) is worked
 /// out from these, so a widget follows the app's accent and light or dark mode.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Palette {
@@ -71,7 +71,7 @@ impl Palette {
             sunken: crate::mix(
                 theme.colors.background,
                 deepest,
-                if dark { 0.5 } else { 0.06 },
+                if dark { 0.28 } else { 0.03 },
             ),
             hover: theme.foreground.opacity(0.08),
             border: theme.border,

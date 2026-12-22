@@ -34,12 +34,12 @@ pub trait Metal: Styled + Sized {
             .border_color(edge(p))
             .bg(vertical(top, bottom))
             .shadow(vec![
-                drop(2., 3., 0., black().opacity(deep)),
-                drop(22., 40., -6., black().opacity(deep)),
-                inset(0., 0., 1.5, mix(top, white(), 0.12)),
-                inset(2.5, 0., 0., white().opacity(shine(p) * 0.55)),
+                drop(1., 2., 0., black().opacity(deep)),
+                drop(8., 20., -6., black().opacity(deep)),
+                inset(0., 0., 0.7, mix(top, white(), 0.12)),
+                inset(1.2, 0., 0., white().opacity(shine(p) * 0.55)),
                 inset(
-                    -3.,
+                    -1.5,
                     0.,
                     0.,
                     black().opacity(if p.dark { 0.35 } else { 0.05 }),
@@ -47,24 +47,24 @@ pub trait Metal: Styled + Sized {
             ])
     }
 
-    /// A text field cut into the surface; `focused` lights its edge with the accent.
+    /// A text field cut a little into the surface; `focused` colours its edge with the
+    /// accent. No band around it: a message box has the focus nearly all the time.
     fn well(self, p: &Palette, focused: bool) -> Self {
-        let depth = inset(3., 7., 0., black().opacity(if p.dark { 0.9 } else { 0.16 }));
-        let top = mix(p.sunken, black(), if p.dark { 0.1 } else { 0.04 });
-        let (border, floor, around) = if focused {
-            let glow = p.sunken.blend(p.accent.opacity(0.07));
-            (p.accent, glow, ring(p))
+        let border = if focused {
+            mix(p.sunken, p.accent, 0.75)
         } else {
-            (
-                black().opacity(if p.dark { 0.8 } else { 0.25 }),
-                p.sunken,
-                lip(p),
-            )
+            black().opacity(if p.dark { 0.4 } else { 0.14 })
         };
+        let depth = inset(
+            1.,
+            2.,
+            0.,
+            black().opacity(if p.dark { 0.25 } else { 0.06 }),
+        );
         self.border_1()
             .border_color(border)
-            .bg(vertical(top, floor))
-            .shadow(vec![around, depth])
+            .bg(p.sunken)
+            .shadow(vec![depth])
     }
 
     /// The track of a switch or a segmented control: a shallow `well` filled with `floor`.
@@ -116,13 +116,13 @@ pub trait Metal: Styled + Sized {
             .shadow(vec![
                 drop(
                     1.,
-                    3.,
+                    2.,
                     0.,
                     black().opacity(if p.dark { 0.45 } else { 0.14 }),
                 ),
-                inset(2., 0., 0., white().opacity(shine(p) * 0.8)),
+                inset(1., 0., 0., white().opacity(shine(p) * 0.8)),
                 inset(
-                    -2.,
+                    -1.,
                     0.,
                     0.,
                     black().opacity(if p.dark { 0.25 } else { 0.06 }),
@@ -146,20 +146,20 @@ pub(crate) fn key_ends(p: &Palette, tone: Tone, level: f32) -> (Hsla, Hsla) {
         |base: Hsla, lift: f32, drop: f32| (mix(base, white(), lift), mix(base, black(), drop));
     match tone {
         Tone::Accent if p.on_accent.l < 0.5 => {
-            shade(p.accent, 0.42 + 0.12 * level, 0.22 - 0.1 * level)
+            shade(p.accent, 0.24 + 0.12 * level, 0.12 - 0.08 * level)
         }
-        Tone::Accent => shade(p.accent, 0.08 * level, 0.28 - 0.12 * level),
+        Tone::Accent => shade(p.accent, 0.08 * level, 0.17 - 0.08 * level),
         Tone::Danger => (
             mix(p.danger, black(), 0.12 - 0.08 * level),
-            mix(p.danger, black(), 0.34 - 0.1 * level),
+            mix(p.danger, black(), 0.24 - 0.08 * level),
         ),
         Tone::Neutral if p.dark => (
-            mix(p.raised, white(), 0.28 + 0.06 * level),
+            mix(p.raised, white(), 0.19 + 0.06 * level),
             mix(p.raised, white(), 0.07 + 0.05 * level),
         ),
         Tone::Neutral => (
             mix(p.raised, white(), 0.8),
-            mix(p.raised, black(), 0.13 - 0.05 * level),
+            mix(p.raised, black(), 0.08 - 0.04 * level),
         ),
     }
 }
@@ -175,15 +175,15 @@ pub(crate) fn key_text(p: &Palette, tone: Tone) -> Hsla {
 
 pub(crate) fn plate_ends(p: &Palette) -> (Hsla, Hsla) {
     if p.dark {
-        (mix(p.raised, white(), 0.11), mix(p.raised, black(), 0.12))
+        (mix(p.raised, white(), 0.07), mix(p.raised, black(), 0.06))
     } else {
-        (mix(p.raised, white(), 0.8), mix(p.raised, black(), 0.05))
+        (mix(p.raised, white(), 0.8), mix(p.raised, black(), 0.03))
     }
 }
 
-/// The keyboard or text focus ring.
+/// The keyboard focus ring.
 pub(crate) fn ring(p: &Palette) -> BoxShadow {
-    drop(0., 0., 3., p.accent.opacity(0.35))
+    drop(0., 0., 2., p.accent.opacity(0.6))
 }
 
 fn key_shadows(p: &Palette, look: Look) -> Vec<BoxShadow> {
@@ -195,10 +195,10 @@ fn key_shadows(p: &Palette, look: Look) -> Vec<BoxShadow> {
     }
     let under = if p.dark { 0.6 } else { 0.22 };
     vec![
-        drop(2., 4., 0., black().opacity(under)),
-        inset(2., 0., 0., white().opacity(shine(p))),
+        drop(1., 2., 0., black().opacity(under)),
+        inset(1., 0., 0., white().opacity(shine(p))),
         inset(
-            -2.,
+            -1.,
             0.,
             0.,
             black().opacity(if p.dark { 0.28 } else { 0.08 }),
