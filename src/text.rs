@@ -71,7 +71,7 @@ pub fn kbd(p: &Palette, key: &str) -> Div {
         .py(dp(1.))
         .rounded(dp(4.))
         .key(p, Tone::Neutral, Look::Rest)
-        .child(mono(p, key.to_string(), p.text))
+        .child(crate::icons::key_label(p, key, p.text))
 }
 
 /// A rounded label with a coloured dot.

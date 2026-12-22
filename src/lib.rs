@@ -13,6 +13,12 @@ mod button;
 mod color;
 mod controls;
 pub mod glide;
+mod icons;
+mod settings;
+pub use icons::{
+    avatar, avatar_ring, icon, icon_button, icon_button_nudged, key_symbol, shown, spinning,
+};
+pub use settings::{ROW_TEXT_MIN, divided, group, group_divided, row, row_with};
 pub mod input;
 mod interaction;
 use interaction::reduces_motion;
