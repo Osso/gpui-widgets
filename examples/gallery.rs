@@ -125,6 +125,7 @@ impl Gallery {
             .child(overline(p, "Field, options, switches"))
             .child(
                 Input::new(&self.search)
+                    .bordered(false)
                     .well(p, search_focused)
                     .rounded(dp(6.)),
             )

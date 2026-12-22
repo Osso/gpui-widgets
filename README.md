@@ -16,7 +16,7 @@ div()
     .plate(p) // a bevelled card
     .rounded_lg()
     .child(engraved(p, "Quick unlock", 28., p.text))
-    .child(Input::new(&self.pin).well(p, focused)) // gpui-kit's own input
+    .child(Input::new(&self.pin).bordered(false).well(p, focused)) // gpui-kit's own input
     .child(Button::new("unlock").label("Unlock").primary().on_click(unlock))
 ```
 
@@ -30,6 +30,8 @@ Metal tones are worked out from the palette. Tests hold these rules for amber an
 
 - Do not set `.bg`, `.border_color` or `.shadow` on a widget from here: it replaces the metal.
 - gpui-component's own `Button` loses a gradient on hover. Use this crate's `Button`.
+- On gpui-kit's `Input` and `Textarea`, call `.bordered(false)` before `.well(&p, focused)` so only the well draws a focus ring.
+- Buttons in gpui-kit's own alert dialogs and popup menus are drawn by gpui-kit and stay flat.
 - Focus moves with Tab only inside gpui-kit's `Root`.
 
 ## Coming from gpui-component's `Button`
