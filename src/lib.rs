@@ -12,6 +12,10 @@
 mod button;
 mod color;
 mod controls;
+mod feedback;
+pub use feedback::{
+    LoadingLine, ai_dots, bar_fill, callout, error_callout, progress_bar, sentence, warning_callout,
+};
 pub mod glide;
 mod icons;
 mod settings;
