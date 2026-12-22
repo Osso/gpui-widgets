@@ -245,6 +245,11 @@ impl RenderOnce for Button {
         let p = self.palette.unwrap_or_else(|| Palette::of(cx));
         let (height, padding, text, radius) = self.size.metrics();
         let icon_only = self.label.is_none() && self.children.is_empty();
+        let description = if self.named || self.label.is_some() {
+            self.tooltip.clone()
+        } else {
+            None
+        };
         let tip = self.tooltip.map(|label| tooltip::tip(&p, label, ""));
         let mut button = faced(self.base, &p, self.tone, self.ghost)
             .flex()
@@ -267,6 +272,7 @@ impl RenderOnce for Button {
             })
             .when(disabled, |button| button.opacity(0.45))
             .when_some(name, |button, name| button.accessibility_label(name))
+            .when_some(description, |button, text| button.aria_description(text))
             .when_some(tip, |button, tip| button.tooltip(tip))
             .children(self.icon)
             .children(

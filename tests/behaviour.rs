@@ -76,6 +76,37 @@ fn a_button_answers_a_click_enter_and_space(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn tooltip_describes_only_buttons_with_another_name(cx: &mut TestAppContext) {
+    let (_, cx) = show(cx, |_, _| {
+        div()
+            .child(
+                Button::new("labelled")
+                    .label("Save")
+                    .tooltip("Save changes"),
+            )
+            .child(
+                Button::new("named")
+                    .accessibility_label("Close")
+                    .tooltip("Close window"),
+            )
+            .child(Button::new("unnamed").tooltip("Search"))
+            .into_any_element()
+    });
+    cx.update(|window, _| {
+        for (id, label, description) in [
+            ("labelled", "Save", Some("Save changes")),
+            ("named", "Close", Some("Close window")),
+            ("unnamed", "Search", None),
+        ] {
+            let button = gpui_kit::base::test_support::find(window, &[], &id.into())
+                .expect("rendered button");
+            assert_eq!(button.label(), Some(label), "{id}");
+            assert_eq!(button.description(), description, "{id}");
+        }
+    });
+}
+
+#[gpui_kit::test]
 fn a_disabled_button_answers_nothing(cx: &mut TestAppContext) {
     let (log, cx) = show(cx, |log, _| save_button(log, true));
     click(cx, 20.);
