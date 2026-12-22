@@ -1,7 +1,26 @@
 //! Draws every widget with GPUI, off screen, in dark and light with both accents:
 //! `cargo run --example gallery -- <directory>` writes the PNGs there.
 
-use std::sync::Arc;
+use gpui_widgets::{self as widgets, ButtonKind, Press, glide, input::TextInput};
+use std::{borrow::Cow, sync::Arc, time::Duration};
+
+struct GalleryAssets;
+impl AssetSource for GalleryAssets {
+    fn load(&self, path: &str) -> Result<Option<Cow<'static, [u8]>>> {
+        if path.starts_with("icons/") {
+            let bytes = std::fs::read(
+                std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                    .join("assets")
+                    .join(path),
+            )?;
+            return Ok(Some(Cow::Owned(bytes)));
+        }
+        gpui_kit::assets::Assets.load(path)
+    }
+    fn list(&self, path: &str) -> Result<Vec<SharedString>> {
+        gpui_kit::assets::Assets.list(path)
+    }
+}
 
 use gpui_kit::component::Root;
 use gpui_kit::component::input::{Input, InputState};
@@ -14,7 +33,8 @@ use gpui_widgets::{
 struct Gallery {
     palette: Palette,
     window: Hsla,
-    pin: Entity<InputState>,
+    pin: Entity<TextInput>,
+    loading: widgets::LoadingLine,
     search: Entity<InputState>,
 }
 
@@ -27,7 +47,7 @@ fn column() -> Div {
 }
 
 impl Gallery {
-    fn unlock(&self) -> Div {
+    fn unlock(&self, focused: bool) -> Div {
         let p = &self.palette;
         column()
             .plate(p)
@@ -47,7 +67,11 @@ impl Gallery {
             .child(
                 div()
                     .w(dp(220.))
-                    .child(Input::new(&self.pin).well(p, true).rounded(dp(6.))),
+                    .well(p, focused)
+                    .rounded(dp(6.))
+                    .px(dp(8.))
+                    .py(dp(4.))
+                    .child(self.pin.clone()),
             )
             .child(row([
                 Button::new("unlock")
@@ -115,6 +139,50 @@ impl Gallery {
             ]))
     }
 
+    fn feedback(&self) -> Div {
+        let p = &self.palette;
+        let spin = widgets::spinning(
+            widgets::icon("key-command", 16., p.text),
+            Duration::from_secs(2),
+        );
+        let save = widgets::button(p, ButtonKind::Primary, "Save", Some("↵"))
+            .id("dialog-save")
+            .press_soft();
+        column()
+            .gap(dp(14.))
+            .child(row([
+                widgets::avatar(widgets::key_fill(p, widgets::Tone::Danger, 0.), "AD", 32.)
+                    .relative()
+                    .child(widgets::avatar_ring(32.))
+                    .into_any_element(),
+                widgets::icon_button(p, "alert")
+                    .id("alerts")
+                    .press(p)
+                    .into_any_element(),
+                spin.into_any_element(),
+                widgets::ai_dots(p.accent_text()),
+                kbd(p, "← →").into_any_element(),
+            ]))
+            .child(widgets::progress_bar(p, "sync", (0.65, 0.65), 6.))
+            .child(self.loading.view(p, "loading"))
+            .child(widgets::callout(
+                p,
+                p.danger,
+                "Check the server address",
+                None,
+            ))
+            .child(widgets::dialog_buttons(
+                None,
+                [
+                    widgets::button(p, ButtonKind::Secondary, "Cancel", Some("esc"))
+                        .id("dialog-cancel")
+                        .press_soft()
+                        .into_any_element(),
+                    widgets::glow(p, save, "dialog-save", true).into_any_element(),
+                ],
+            ))
+    }
+
     fn list(&self) -> Div {
         let p = &self.palette;
         let items = [
@@ -147,7 +215,29 @@ impl Gallery {
 }
 
 impl Render for Gallery {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let p = &self.palette;
+        let focused = self.pin.focus_handle(cx).is_focused(window);
+        let settings = widgets::group(
+            p,
+            Some("Notifications"),
+            vec![widgets::row(
+                p,
+                "Preview",
+                "Show the first line",
+                Switch::new("preview").palette(p).checked(true),
+            )],
+        );
+        let card = glide::lifted(
+            meta("Dragged item", p.text)
+                .px(dp(12.))
+                .py(dp(8.))
+                .into_any_element(),
+            None,
+            7.,
+            1.,
+            p,
+        );
         div()
             .size_full()
             .flex()
@@ -157,9 +247,22 @@ impl Render for Gallery {
             .bg(self.window)
             .text_color(self.palette.text)
             .font_family("DM Sans")
-            .child(self.unlock())
+            .child(
+                column()
+                    .w(dp(340.))
+                    .gap(dp(16.))
+                    .child(self.unlock(focused))
+                    .child(settings),
+            )
             .child(self.controls())
-            .child(self.list())
+            .child(
+                column()
+                    .w(dp(280.))
+                    .gap(dp(20.))
+                    .child(self.list())
+                    .child(self.feedback())
+                    .child(glide::slot::<usize>("demo", 1, card)),
+            )
     }
 }
 
@@ -189,14 +292,16 @@ fn draw(
     (palette, background): (Palette, Hsla),
 ) -> anyhow::Result<()> {
     let window = cx.open_window(size(px(1390.), px(500.)), |window, cx| {
-        let mut input =
-            |hint: &'static str| cx.new(|cx| InputState::new(window, cx).placeholder(hint));
-        let (pin, search) = (input("Enter PIN"), input("Search"));
+        let search = cx.new(|cx| InputState::new(window, cx).placeholder("Search"));
+        let pin = cx.new(|cx| TextInput::new(cx, "Enter PIN", &palette));
+        let mut loading = widgets::LoadingLine::patient(Duration::ZERO);
+        loading.update(true);
         let gallery = cx.new(|_| Gallery {
             palette,
             window: background,
             pin,
             search,
+            loading,
         });
         cx.new(|cx| Root::new(gallery, window, cx))
     })?;
@@ -234,11 +339,7 @@ fn draw(
         }),
     )?;
     shoot(cx, "-press")?;
-    // The pointer does not move focus. Tab uses the Root's focus order.
-    cx.update_window(window.into(), |_, window, cx| {
-        window.dispatch_keystroke(Keystroke::parse("tab").expect("a key"), cx);
-    })?;
-    shoot(cx, "-focus")?;
+
     send(
         cx,
         PlatformInput::MouseUp(MouseUpEvent {
@@ -248,6 +349,11 @@ fn draw(
             ..Default::default()
         }),
     )?;
+    // The pointer does not move focus. Tab uses the Root's focus order.
+    cx.update_window(window.into(), |_, window, cx| {
+        window.dispatch_keystroke(Keystroke::parse("tab").expect("a key"), cx);
+    })?;
+    shoot(cx, "-focus")?;
     let segment = point(px(585.), px(400.));
     send(
         cx,
@@ -274,7 +380,7 @@ fn main() -> anyhow::Result<()> {
     let text = Arc::new(gpui_renderer_wgpu::CosmicTextSystem::new("DM Sans"));
     let mut cx = HeadlessAppContext::with_platform(
         text,
-        Arc::new(gpui_kit::assets::Assets),
+        Arc::new(GalleryAssets),
         gpui_kit::platform::current_headless_renderer,
     );
     cx.update(|cx| {
