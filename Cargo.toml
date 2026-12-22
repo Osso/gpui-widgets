@@ -1,0 +1,23 @@
+[package]
+name = "gpui-widgets"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+authors = ["Alessio Deiana <adeiana@gmail.com>"]
+description = "Bevelled-metal widgets shared by our GPUI apps, in the active theme's colours"
+
+[features]
+default = ["component"]
+# `Palette::of` reads gpui-component's theme, and its menus open from our `Button`.
+component = ["gpui-kit/component"]
+
+[dependencies]
+# No GPUI backend here: the app picks `gpui-pre` or `gpui-fast`.
+gpui-kit = { version = "1.1", default-features = false }
+smallvec = "1"
+
+[dev-dependencies]
+anyhow = "1"
+gpui-kit = { version = "1.1", features = ["test-support"] }
+gpui_renderer_wgpu = "0.3.0"
+pi-theme = { git = "https://github.com/Osso/pi-theme", rev = "c7706c2b367347fbb2701100fbc7bfc8bd26196f" }

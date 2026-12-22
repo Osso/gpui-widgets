@@ -1,0 +1,129 @@
+//! What the widgets do when clicked and driven from the keyboard.
+
+use gpui_kit::component::Root;
+use gpui_kit::{
+    AnyElement, App, AppContext as _, Context, IntoElement, KeyDownEvent, KeyUpEvent, Keystroke,
+    Modifiers, MouseButton, ParentElement as _, Render, Styled as _, TestAppContext,
+    VisualTestContext, Window, div, point, px,
+};
+use gpui_widgets::{Button, Palette, Switch, segmented};
+use std::cell::RefCell;
+use std::rc::Rc;
+
+type Log = Rc<RefCell<Vec<String>>>;
+
+struct Host(Box<dyn Fn(&App) -> AnyElement>);
+
+impl Render for Host {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        div().size_full().items_start().flex().child((self.0)(cx))
+    }
+}
+
+/// Shows what `build` makes at the top left of a window.
+fn show(
+    cx: &mut TestAppContext,
+    build: impl Fn(&Log, &App) -> AnyElement + 'static,
+) -> (Log, &mut VisualTestContext) {
+    cx.update(gpui_kit::init);
+    let log = Log::default();
+    let shared = log.clone();
+    let (_, cx) = cx.add_window_view(move |window, cx| {
+        let host = cx.new(|_| Host(Box::new(move |cx| build(&shared, cx))));
+        Root::new(host, window, cx)
+    });
+    cx.run_until_parked();
+    (log, cx)
+}
+
+fn click(cx: &mut VisualTestContext, x: f32) {
+    cx.simulate_mouse_down(point(px(x), px(14.)), MouseButton::Left, Modifiers::none());
+    cx.simulate_mouse_up(point(px(x), px(14.)), MouseButton::Left, Modifiers::none());
+}
+
+/// Presses and releases each key; a button acts on the release.
+fn press(cx: &mut VisualTestContext, keys: &'static str) {
+    for key in keys.split(' ') {
+        let keystroke = Keystroke::parse(key).unwrap();
+        cx.simulate_event(KeyDownEvent {
+            keystroke: keystroke.clone(),
+            is_held: false,
+            prefer_character_input: false,
+        });
+        cx.simulate_event(KeyUpEvent { keystroke });
+    }
+}
+
+fn save_button(log: &Log, disabled: bool) -> AnyElement {
+    let log = log.clone();
+    Button::new("save")
+        .label("Save")
+        .primary()
+        .disabled(disabled)
+        .on_click(move |_, _, _| log.borrow_mut().push("saved".into()))
+        .into_any_element()
+}
+
+#[gpui_kit::test]
+fn a_button_answers_a_click_enter_and_space(cx: &mut TestAppContext) {
+    let (log, cx) = show(cx, |log, _| save_button(log, false));
+    click(cx, 20.);
+    assert_eq!(log.borrow().len(), 1);
+    press(cx, "tab enter");
+    assert_eq!(log.borrow().len(), 2);
+    press(cx, "space");
+    assert_eq!(log.borrow().len(), 3);
+}
+
+#[gpui_kit::test]
+fn a_disabled_button_answers_nothing(cx: &mut TestAppContext) {
+    let (log, cx) = show(cx, |log, _| save_button(log, true));
+    click(cx, 20.);
+    press(cx, "tab enter space");
+    assert!(log.borrow().is_empty());
+}
+
+#[gpui_kit::test]
+fn a_switch_reports_the_value_to_take(cx: &mut TestAppContext) {
+    let (log, cx) = show(cx, |log, _| {
+        let log = log.clone();
+        Switch::new("sync")
+            .checked(true)
+            .on_change(move |on, _, _, _| log.borrow_mut().push(on.to_string()))
+            .into_any_element()
+    });
+    click(cx, 10.);
+    assert_eq!(*log.borrow(), ["false"]);
+}
+
+#[gpui_kit::test]
+fn a_segmented_control_reports_the_clicked_option(cx: &mut TestAppContext) {
+    let (log, cx) = show(cx, |log, cx| {
+        let log = log.clone();
+        let options = [("system", "System".into()), ("blue", "Blue".into())];
+        segmented(
+            "highlight",
+            &Palette::of(cx),
+            options,
+            "system",
+            move |value, _, _| log.borrow_mut().push(value.into()),
+        )
+        .w(px(200.))
+        .into_any_element()
+    });
+    click(cx, 150.);
+    assert_eq!(*log.borrow(), ["blue"]);
+    press(cx, "shift-tab enter");
+    assert_eq!(log.borrow().last().unwrap(), "system");
+}
+
+#[gpui_kit::test]
+fn an_installed_palette_wins_over_the_theme(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        let mut palette = Palette::of(cx);
+        palette.accent = gpui_kit::red();
+        palette.install(cx);
+        assert_eq!(Palette::of(cx).accent, gpui_kit::red());
+    });
+}

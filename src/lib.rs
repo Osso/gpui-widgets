@@ -1,0 +1,32 @@
+//! Bevelled-metal widgets shared by our GPUI apps, in the active theme's colours.
+//!
+//! Three layers, each usable alone and beside any gpui-kit widget:
+//!
+//! - [`Palette`]: the colours, read from gpui-component's theme or given by the app.
+//! - [`Metal`]: the surfaces (`plate`, `well`, `key`, ...) for any styled element, a
+//!   gpui-kit `Input` included.
+//! - Widgets built from both: [`Button`], [`Switch`], [`segmented`], text pieces.
+//!
+//! Only `gpui_kit` paths are used, so an app may run on GPUI or GPUI Fast.
+
+mod button;
+mod color;
+mod controls;
+mod metal;
+mod palette;
+mod text;
+pub mod tooltip;
+
+pub use button::{Button, Size};
+pub use color::{contrast, mix, readable};
+pub use controls::{Switch, list_row, segmented};
+pub use metal::{Look, Metal, Tone, key_fill};
+pub use palette::Palette;
+pub use text::{engraved, kbd, meta, mono, overline, pill};
+
+use gpui_kit::{Rems, rems};
+
+/// `points` at the default 16 px text size, scaled with the window's rem size.
+pub fn dp(points: f32) -> Rems {
+    rems(points / 16.)
+}

@@ -1,0 +1,43 @@
+# gpui-widgets
+
+Bevelled-metal widgets shared by our GPUI apps, in the active theme's colours. For `gpui-kit` 1.1, on GPUI or GPUI Fast.
+
+```toml
+gpui-widgets = { git = "https://github.com/Osso/gpui-widgets", rev = "<commit>" }
+```
+
+Mix freely with gpui-kit: the surfaces work on any styled element, and `Button` takes the same builder calls as gpui-component's.
+
+```rust
+use gpui_widgets::{Button, Metal as _, Palette, engraved};
+
+let p = &Palette::of(cx);
+div()
+    .plate(p) // a bevelled card
+    .rounded_lg()
+    .child(engraved(p, "Quick unlock", 28., p.text))
+    .child(Input::new(&self.pin).well(p, focused)) // gpui-kit's own input
+    .child(Button::new("unlock").label("Unlock").primary().on_click(unlock))
+```
+
+## Colours
+
+`Palette::of(cx)` reads gpui-component's theme, so the accent, dark and light follow the app. An app without gpui-component (`default-features = false`) builds a `Palette` and calls `palette.install(cx)` whenever its colours change. A widget on a surface with other colours takes `.palette(&p)`.
+
+Metal tones are worked out from the palette. Tests hold these rules for amber and blue, dark and light: words on the accent are at least as readable as on the flat accent (up to 4.5:1), and small accent text (`Palette::accent_text`) is readable on a card.
+
+## Rules for apps
+
+- Do not set `.bg`, `.border_color` or `.shadow` on a widget from here: it replaces the metal.
+- gpui-component's own `Button` loses a gradient on hover. Use this crate's `Button`.
+- Focus moves with Tab only inside gpui-kit's `Root`.
+
+## Look at it
+
+```sh
+cargo run --example gallery -- /tmp/gallery
+```
+
+draws every widget off screen: dark and light, amber and blue, with a button hovered, pressed and focused.
+
+MIT.
