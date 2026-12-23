@@ -274,6 +274,8 @@ impl Render for Gallery {
                     .w(dp(280.))
                     .gap(dp(20.))
                     .child(self.list())
+                    .child(widgets::nav_row("sun", p, "Appearance", "sun", "1", true))
+                    .child(widgets::nav_row("bell", p, "Alerts", "bell", "2", false))
                     .child(
                         widgets::sidebar_footer(p)
                             .child(widgets::settings_entry(p, "Settings", "Ctrl+,", false)),

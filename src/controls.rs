@@ -221,3 +221,58 @@ pub fn list_row(
         .when(selected, |row| row.selected_bar(p))
         .when(!selected, |row| row.hover(move |style| style.bg(hover)))
 }
+
+/// A place to go to, in an app's sidebar or in the settings: its icon, its name and, unless
+/// it is empty, its key. `on` is the place shown. The app adds `on_click`.
+pub fn nav_row(
+    id: impl Into<ElementId>,
+    p: &Palette,
+    label: impl Into<SharedString>,
+    icon: &str,
+    key: impl Into<SharedString>,
+    on: bool,
+) -> BaseButton {
+    let (label, key) = (label.into(), key.into());
+    let tint = if on {
+        p.accent_text()
+    } else {
+        p.text_secondary
+    };
+    nav_frame(id, p, label.clone(), on)
+        .justify_start()
+        .child(crate::icon(icon, 18., tint))
+        .child(div().flex_1().min_w_0().truncate().child(label))
+        .when(!key.is_empty(), |row| row.child(crate::kbd(p, &key)))
+}
+
+/// A [`nav_row`] without its content.
+pub(crate) fn nav_frame(
+    id: impl Into<ElementId>,
+    p: &Palette,
+    label: SharedString,
+    on: bool,
+) -> BaseButton {
+    let (hover, around) = (p.hover, p.accent);
+    BaseButton::new(id)
+        .accessibility_label(label)
+        .selected(on)
+        .aria_selected(on)
+        .flex()
+        .flex_none()
+        .items_center()
+        .gap(dp(10.))
+        .h(dp(34.))
+        .px(dp(10.))
+        .rounded(dp(6.))
+        .border_1()
+        .border_color(gpui_kit::transparent_black())
+        .text_size(dp(14.))
+        // The base button's own line is only as tall as the text, and the label is clipped to it.
+        .line_height(gpui_kit::relative(crate::LINE))
+        .text_color(p.text)
+        .when(on, |row| {
+            row.selected_bar(p).font_weight(FontWeight::MEDIUM)
+        })
+        .when(!on, |row| row.hover(move |style| style.bg(hover)))
+        .focus_visible(move |style| style.border_color(around))
+}

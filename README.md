@@ -52,6 +52,10 @@ Metal tones are worked out from the palette. Tests hold these rules for amber an
 - Register `input::bind_keys(cx)` once or include `input::bindings()` in your own key map. Put `input::TextInput::new(cx, hint, &p)` inside a `.well(&p, focused)` container. Keep `muted` and `accent` current when changing themes.
 - Call `set_reduced_motion` on the UI thread when the desktop setting changes. `glide` documents drag sources, slots, drop listeners and the window layer.
 
+## Sidebar
+
+Every place an app's sidebar goes to is a `nav_row`: the icon, the name, the key and the selected look are the same in every app and in the settings' list of pages. `list_row` is for rows of content: messages, files, hosts.
+
 ## Settings
 
 Every app shows the same settings: `sidebar_footer` with `settings_entry` at the bottom of the sidebar, then `SettingsPanel` over the whole window (pages beside their content, above it in a narrow window), `highlight_row`, `interface_size_row` and `ShortcutsPage`. The app keeps and applies the highlight and the size, and adds its own rows (`group`, `row`) and pages.

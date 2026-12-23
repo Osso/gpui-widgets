@@ -13,7 +13,7 @@ use gpui_kit::{
 };
 use serde::{Deserialize, Serialize};
 
-use crate::{Button, Look, Metal as _, Palette, Tone, dp, icon, kbd, row};
+use crate::{Button, Look, Metal as _, Palette, Tone, dp, icon, nav_frame, nav_row, row};
 
 /// Where the accent comes from.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -220,42 +220,9 @@ impl<T: Copy + PartialEq + 'static> RenderOnce for SettingsPanel<T> {
 }
 
 fn page_button<T>(p: &Palette, index: usize, page: SettingsPage<T>, on: bool) -> BaseButton {
-    let (hover, around) = (p.hover, p.accent);
-    BaseButton::new(("settings-page", index))
+    nav_row(("settings-page", index), p, page.label, &page.icon, "", on)
         .role(Role::Tab)
         .when_some(page.focus, |button, focus| button.track_focus(&focus))
-        .accessibility_label(page.label.clone())
-        .selected(on)
-        .aria_selected(on)
-        .flex()
-        .flex_none()
-        .items_center()
-        .justify_start()
-        .gap(dp(10.))
-        .h(dp(34.))
-        .px(dp(10.))
-        .rounded(dp(6.))
-        .border_1()
-        .border_color(transparent_black())
-        .text_size(dp(14.))
-        // The base button's own line is only as tall as the text, and the label is clipped to it.
-        .line_height(relative(crate::LINE))
-        .text_color(if on { p.text } else { p.text_secondary })
-        .when(on, |button| {
-            button.selected_bar(p).font_weight(FontWeight::MEDIUM)
-        })
-        .when(!on, |button| button.hover(move |style| style.bg(hover)))
-        .focus_visible(move |style| style.border_color(around))
-        .child(icon(
-            &page.icon,
-            18.,
-            if on {
-                p.accent_text()
-            } else {
-                p.text_secondary
-            },
-        ))
-        .child(div().min_w_0().truncate().child(page.label))
         .children(page.trailing)
 }
 
@@ -280,34 +247,15 @@ pub fn settings_entry(
     key: impl Into<SharedString>,
     compact: bool,
 ) -> BaseButton {
-    let (label, key) = (label.into(), key.into());
-    let (hover, around) = (p.hover, p.accent);
-    let entry = BaseButton::new("sidebar-settings")
-        .accessibility_label(label.clone())
-        .flex()
-        .flex_none()
-        .items_center()
-        .w_full()
-        .gap(dp(10.))
-        .h(dp(34.))
-        .px(dp(10.))
-        .rounded(dp(6.))
-        .border_1()
-        .border_color(transparent_black())
-        .text_size(dp(14.))
-        .line_height(relative(crate::LINE))
-        .text_color(p.text)
-        .hover(move |style| style.bg(hover))
-        .focus_visible(move |style| style.border_color(around))
-        .child(icon("settings", 18., p.text_secondary));
+    let (id, label, key) = ("sidebar-settings", label.into(), key.into());
     if compact {
-        let tip = crate::tooltip::tip(p, label, key);
-        return entry.justify_center().tooltip(tip);
+        let tip = crate::tooltip::tip(p, label.clone(), key);
+        return nav_frame(id, p, label, false)
+            .justify_center()
+            .child(icon("settings", 18., p.text_secondary))
+            .tooltip(tip);
     }
-    entry
-        .justify_start()
-        .child(div().flex_1().min_w_0().truncate().child(label))
-        .when(!key.is_empty(), |entry| entry.child(kbd(p, &key)))
+    nav_row(id, p, label, "settings", key, false)
 }
 
 /// The accent, picked from `options`: each a value, its name and its colour.
