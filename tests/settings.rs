@@ -610,11 +610,11 @@ impl Render for Covered {
         let page = SettingsPage::new(0, "General", "sliders-horizontal");
         div().size_full().child(if self.open {
             SettingsPanel::new(vec![page], 0, |_, _, _| {})
-                .done(toggle)
+                .done("Done", toggle)
                 .into_any_element()
         } else {
             sidebar_footer(&p)
-                .child(settings_entry(&p, "Ctrl+,", false).on_click(toggle))
+                .child(settings_entry(&p, "Settings", "Ctrl+,", false).on_click(toggle))
                 .into_any_element()
         })
     }

@@ -45,6 +45,7 @@ pub struct SettingsPage<T> {
     pub id: T,
     pub label: SharedString,
     icon: SharedString,
+    trailing: Option<AnyElement>,
     focus: Option<FocusHandle>,
 }
 
@@ -57,8 +58,15 @@ impl<T> SettingsPage<T> {
             id,
             label: label.into(),
             icon: icon.into(),
+            trailing: None,
             focus: None,
         }
+    }
+
+    /// After the label: a chevron, where the one page shown opens a menu of them all.
+    pub fn trailing(mut self, element: impl IntoElement) -> Self {
+        self.trailing = Some(element.into_any_element());
+        self
     }
 
     /// For an app that moves the keyboard focus through the list itself.
@@ -103,10 +111,14 @@ impl<T: Copy + PartialEq + 'static> SettingsPanel<T> {
         }
     }
 
-    /// Settings cover the whole window, the app's sidebar too; Done, at the right end of the
-    /// title's line, closes them.
-    pub fn done(mut self, close: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
-        let done = Button::new("settings-done").small().label("Done");
+    /// Settings cover the whole window, the app's sidebar too; `label` ("Done"), at the right
+    /// end of the title's line, closes them.
+    pub fn done(
+        mut self,
+        label: impl Into<SharedString>,
+        close: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        let done = Button::new("settings-done").small().label(label);
         self.done = Some(done.on_click(close));
         self
     }
@@ -245,6 +257,7 @@ fn page_button<T>(p: &Palette, index: usize, page: SettingsPage<T>, on: bool) ->
             },
         ))
         .child(div().min_w_0().truncate().child(page.label))
+        .children(page.trailing)
 }
 
 /// The bottom of an app's sidebar: [`settings_entry`] below a line, always in view under the
@@ -260,12 +273,18 @@ pub fn sidebar_footer(p: &Palette) -> Div {
         .border_color(p.border)
 }
 
-/// Settings and its `key`, the same row in every app's [`sidebar_footer`]. The app adds
-/// `on_click`. `compact` leaves the icon, for a sidebar of icons.
-pub fn settings_entry(p: &Palette, key: impl Into<SharedString>, compact: bool) -> BaseButton {
-    let (key, hover, around) = (key.into(), p.hover, ring(p));
+/// `label` ("Settings") and its `key`, the same row in every app's [`sidebar_footer`]. The app
+/// adds `on_click`. `compact` leaves the icon, for a sidebar of icons.
+pub fn settings_entry(
+    p: &Palette,
+    label: impl Into<SharedString>,
+    key: impl Into<SharedString>,
+    compact: bool,
+) -> BaseButton {
+    let (label, key) = (label.into(), key.into());
+    let (hover, around) = (p.hover, ring(p));
     let entry = BaseButton::new("sidebar-settings")
-        .accessibility_label("Settings")
+        .accessibility_label(label.clone())
         .flex()
         .flex_none()
         .items_center()
@@ -283,12 +302,12 @@ pub fn settings_entry(p: &Palette, key: impl Into<SharedString>, compact: bool) 
         .focus_visible(move |style| style.shadow(vec![around]))
         .child(icon("settings", 18., p.text_secondary));
     if compact {
-        let tip = crate::tooltip::tip(p, "Settings", key);
+        let tip = crate::tooltip::tip(p, label, key);
         return entry.justify_center().tooltip(tip);
     }
     entry
         .justify_start()
-        .child(div().flex_1().min_w_0().truncate().child("Settings"))
+        .child(div().flex_1().min_w_0().truncate().child(label))
         .when(!key.is_empty(), |entry| entry.child(kbd(p, &key)))
 }
 

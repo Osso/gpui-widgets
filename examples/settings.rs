@@ -97,7 +97,7 @@ impl Render for Settings {
             .font_family("DM Sans")
             .child(
                 SettingsPanel::new(pages, self.page, pick)
-                    .done(|_, _, _| {})
+                    .done("Done", |_, _, _| {})
                     .child(content),
             )
     }
