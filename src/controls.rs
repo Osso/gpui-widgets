@@ -168,7 +168,7 @@ const SEGMENT_PADDING: f32 = 12.;
 const SEGMENT_TEXT: f32 = 13.;
 
 fn segment(id: ElementId, p: &Palette, label: SharedString, on: bool) -> BaseButton {
-    let (hover, around) = (p.hover, ring(p));
+    let (hover, around) = (p.hover, p.accent);
     let pressed = p.clone();
     BaseButton::new(id)
         .role(Role::RadioButton)
@@ -193,7 +193,7 @@ fn segment(id: ElementId, p: &Palette, label: SharedString, on: bool) -> BaseBut
         .when(!on, |option| option.hover(move |style| style.bg(hover)))
         .active(move |style| style.key(&pressed, Tone::Neutral, Look::Pressed))
         .on_any_mouse_down(|_, window, _| window.prevent_default())
-        .focus_visible(move |style| style.shadow(vec![around]))
+        .focus_visible(move |style| style.border_color(around))
         .child(label)
 }
 

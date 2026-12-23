@@ -13,7 +13,6 @@ use gpui_kit::{
 };
 use serde::{Deserialize, Serialize};
 
-use crate::metal::ring;
 use crate::{Button, Look, Metal as _, Palette, Tone, dp, icon, kbd, row};
 
 /// Where the accent comes from.
@@ -221,7 +220,7 @@ impl<T: Copy + PartialEq + 'static> RenderOnce for SettingsPanel<T> {
 }
 
 fn page_button<T>(p: &Palette, index: usize, page: SettingsPage<T>, on: bool) -> BaseButton {
-    let (hover, around) = (p.hover, ring(p));
+    let (hover, around) = (p.hover, p.accent);
     BaseButton::new(("settings-page", index))
         .role(Role::Tab)
         .when_some(page.focus, |button, focus| button.track_focus(&focus))
@@ -246,7 +245,7 @@ fn page_button<T>(p: &Palette, index: usize, page: SettingsPage<T>, on: bool) ->
             button.selected_bar(p).font_weight(FontWeight::MEDIUM)
         })
         .when(!on, |button| button.hover(move |style| style.bg(hover)))
-        .focus_visible(move |style| style.shadow(vec![around]))
+        .focus_visible(move |style| style.border_color(around))
         .child(icon(
             &page.icon,
             18.,
@@ -282,7 +281,7 @@ pub fn settings_entry(
     compact: bool,
 ) -> BaseButton {
     let (label, key) = (label.into(), key.into());
-    let (hover, around) = (p.hover, ring(p));
+    let (hover, around) = (p.hover, p.accent);
     let entry = BaseButton::new("sidebar-settings")
         .accessibility_label(label.clone())
         .flex()
@@ -299,7 +298,7 @@ pub fn settings_entry(
         .line_height(relative(crate::LINE))
         .text_color(p.text)
         .hover(move |style| style.bg(hover))
-        .focus_visible(move |style| style.shadow(vec![around]))
+        .focus_visible(move |style| style.border_color(around))
         .child(icon("settings", 18., p.text_secondary));
     if compact {
         let tip = crate::tooltip::tip(p, label, key);
@@ -340,7 +339,7 @@ pub fn highlight_row<T: Copy + PartialEq + 'static>(
 }
 
 fn swatch(p: &Palette, index: usize, label: SharedString, color: Hsla, on: bool) -> BaseButton {
-    let (hover, around) = (p.hover, ring(p));
+    let (hover, around) = (p.hover, p.accent);
     BaseButton::new(("highlight", index))
         .role(Role::RadioButton)
         .accessibility_label(label.clone())
@@ -362,7 +361,7 @@ fn swatch(p: &Palette, index: usize, label: SharedString, color: Hsla, on: bool)
         .when(on, |option| option.key(p, Tone::Neutral, Look::Rest))
         .when(!on, |option| option.hover(move |style| style.bg(hover)))
         .on_any_mouse_down(|_, window, _| window.prevent_default())
-        .focus_visible(move |style| style.shadow(vec![around]))
+        .focus_visible(move |style| style.border_color(around))
         .child(
             div()
                 .size(dp(10.))

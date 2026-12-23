@@ -181,7 +181,8 @@ pub(crate) fn plate_ends(p: &Palette) -> (Hsla, Hsla) {
     }
 }
 
-/// The keyboard focus ring.
+/// The keyboard focus ring, for something filled: a shadow is painted under the whole element,
+/// so it would show through a clear one. That gets an accent border.
 pub(crate) fn ring(p: &Palette) -> BoxShadow {
     drop(0., 0., 2., p.accent.opacity(0.6))
 }
