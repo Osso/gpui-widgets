@@ -16,6 +16,7 @@ use gpui_widgets::input::TextInput;
 use gpui_widgets::shortcuts::{self, Changes, FixedKey, Shortcut, Shortcuts};
 use gpui_widgets::{
     INTERFACE_SIZES, Palette, SettingsPage, SettingsPanel, ShortcutsPage, interface_size_row,
+    settings_entry, sidebar_footer,
 };
 
 actions!(settings_test, [Lock, Copy, Archive]);
@@ -563,7 +564,11 @@ struct Settings {
 
 impl Render for Settings {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        let panel = SettingsPanel::new(vec![SettingsPage::new(0, "General")], 0, |_, _, _| {});
+        let panel = SettingsPanel::new(
+            vec![SettingsPage::new(0, "General", "sliders-horizontal")],
+            0,
+            |_, _, _| {},
+        );
         let panel = panel.track_scroll(&self.scroll).child("Rows");
         div().size_full().child(match self.width {
             Some(width) => panel.width(width),
@@ -587,4 +592,42 @@ fn a_panel_told_it_is_narrow_puts_the_pages_above_the_content(cx: &mut TestAppCo
     };
     assert_eq!(content_left(Some(px(450.))), px(0.));
     assert!(content_left(None) > px(100.));
+}
+
+/// An app whose sidebar gives way to its settings.
+#[derive(Default)]
+struct Covered {
+    open: bool,
+}
+
+impl Render for Covered {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let p = Palette::of(cx);
+        let toggle = cx.listener(|this, _, _, cx| {
+            this.open = !this.open;
+            cx.notify();
+        });
+        let page = SettingsPage::new(0, "General", "sliders-horizontal");
+        div().size_full().child(if self.open {
+            SettingsPanel::new(vec![page], 0, |_, _, _| {})
+                .done(toggle)
+                .into_any_element()
+        } else {
+            sidebar_footer(&p)
+                .child(settings_entry(&p, "Ctrl+,", false).on_click(toggle))
+                .into_any_element()
+        })
+    }
+}
+
+#[gpui_kit::test]
+fn the_sidebar_row_opens_the_settings_and_done_closes_them(cx: &mut TestAppContext) {
+    cx.update(gpui_kit::init);
+    let (view, cx) = cx.add_window_view(|_, _| Covered::default());
+    cx.update(|window, cx| window.click("sidebar-settings", cx));
+    cx.run_until_parked();
+    assert!(view.read_with(cx, |view, _| view.open));
+    cx.update(|window, cx| window.click("settings-done", cx));
+    cx.run_until_parked();
+    assert!(!view.read_with(cx, |view, _| view.open));
 }

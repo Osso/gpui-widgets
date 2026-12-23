@@ -7,14 +7,14 @@ use std::rc::Rc;
 use gpui_kit::base::Button as BaseButton;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    AnyElement, App, FocusHandle, FontWeight, Hsla, InteractiveElement as _, IntoElement,
-    ParentElement, Pixels, RenderOnce, Role, ScrollHandle, SharedString,
+    AnyElement, App, ClickEvent, Div, FocusHandle, FontWeight, Hsla, InteractiveElement as _,
+    IntoElement, ParentElement, Pixels, RenderOnce, Role, ScrollHandle, SharedString,
     StatefulInteractiveElement as _, Styled as _, Window, div, relative, transparent_black,
 };
 use serde::{Deserialize, Serialize};
 
 use crate::metal::ring;
-use crate::{Button, Look, Metal as _, Palette, Tone, dp, row};
+use crate::{Button, Look, Metal as _, Palette, Tone, dp, icon, kbd, row};
 
 /// Where the accent comes from.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -44,16 +44,19 @@ pub const INTERFACE_SIZES: [u16; 13] = [70, 75, 80, 85, 90, 95, 100, 105, 110, 1
 pub struct SettingsPage<T> {
     pub id: T,
     pub label: SharedString,
-    pub icon: Option<AnyElement>,
+    icon: SharedString,
     focus: Option<FocusHandle>,
 }
 
 impl<T> SettingsPage<T> {
-    pub fn new(id: T, label: impl Into<SharedString>) -> Self {
+    /// `icon` is a name for [`icon`]. The common pages have the same one in every app:
+    /// General "sliders-horizontal", Appearance "sun", Shortcuts "keyboard",
+    /// Notifications "bell", About "info".
+    pub fn new(id: T, label: impl Into<SharedString>, icon: impl Into<SharedString>) -> Self {
         Self {
             id,
             label: label.into(),
-            icon: None,
+            icon: icon.into(),
             focus: None,
         }
     }
@@ -61,11 +64,6 @@ impl<T> SettingsPage<T> {
     /// For an app that moves the keyboard focus through the list itself.
     pub fn track_focus(mut self, focus: &FocusHandle) -> Self {
         self.focus = Some(focus.clone());
-        self
-    }
-
-    pub fn icon(mut self, icon: impl IntoElement) -> Self {
-        self.icon = Some(icon.into_any_element());
         self
     }
 }
@@ -82,7 +80,7 @@ pub struct SettingsPanel<T: Copy + PartialEq + 'static> {
     pages: Vec<SettingsPage<T>>,
     picked: T,
     pick: Pick<T>,
-    trailing: Option<AnyElement>,
+    done: Option<Button>,
     scroll: Option<ScrollHandle>,
     width: Option<Pixels>,
     content: Vec<AnyElement>,
@@ -98,16 +96,18 @@ impl<T: Copy + PartialEq + 'static> SettingsPanel<T> {
             pages,
             picked,
             pick: Rc::new(pick),
-            trailing: None,
+            done: None,
             scroll: None,
             width: None,
             content: Vec::new(),
         }
     }
 
-    /// At the right end of the title's line: Done, for settings that cover the window.
-    pub fn trailing(mut self, element: impl IntoElement) -> Self {
-        self.trailing = Some(element.into_any_element());
+    /// Settings cover the whole window, the app's sidebar too; Done, at the right end of the
+    /// title's line, closes them.
+    pub fn done(mut self, close: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
+        let done = Button::new("settings-done").small().label("Done");
+        self.done = Some(done.on_click(close));
         self
     }
 
@@ -117,7 +117,7 @@ impl<T: Copy + PartialEq + 'static> SettingsPanel<T> {
         self
     }
 
-    /// How wide the panel is, where it has less than the whole window: beside a sidebar.
+    /// How wide the panel is, where it has less than the whole window: in a browser's tab.
     pub fn width(mut self, width: Pixels) -> Self {
         self.width = Some(width);
         self
@@ -176,7 +176,7 @@ impl<T: Copy + PartialEq + 'static> RenderOnce for SettingsPanel<T> {
                     .font_weight(FontWeight::SEMIBOLD)
                     .child(title),
             )
-            .children(self.trailing);
+            .children(self.done);
         // Each page scrolls on its own.
         let content = div()
             .id(("settings-content", at.unwrap_or_default()))
@@ -235,8 +235,61 @@ fn page_button<T>(p: &Palette, index: usize, page: SettingsPage<T>, on: bool) ->
         })
         .when(!on, |button| button.hover(move |style| style.bg(hover)))
         .focus_visible(move |style| style.shadow(vec![around]))
-        .children(page.icon)
+        .child(icon(
+            &page.icon,
+            18.,
+            if on {
+                p.accent_text()
+            } else {
+                p.text_secondary
+            },
+        ))
         .child(div().min_w_0().truncate().child(page.label))
+}
+
+/// The bottom of an app's sidebar: [`settings_entry`] below a line, always in view under the
+/// scrolling rows. What else the app keeps there goes in it too.
+pub fn sidebar_footer(p: &Palette) -> Div {
+    div()
+        .flex()
+        .flex_col()
+        .flex_none()
+        .gap(dp(4.))
+        .p(dp(10.))
+        .border_t_1()
+        .border_color(p.border)
+}
+
+/// Settings and its `key`, the same row in every app's [`sidebar_footer`]. The app adds
+/// `on_click`. `compact` leaves the icon, for a sidebar of icons.
+pub fn settings_entry(p: &Palette, key: impl Into<SharedString>, compact: bool) -> BaseButton {
+    let (key, hover, around) = (key.into(), p.hover, ring(p));
+    let entry = BaseButton::new("sidebar-settings")
+        .accessibility_label("Settings")
+        .flex()
+        .flex_none()
+        .items_center()
+        .w_full()
+        .gap(dp(10.))
+        .h(dp(34.))
+        .px(dp(10.))
+        .rounded(dp(6.))
+        .border_1()
+        .border_color(transparent_black())
+        .text_size(dp(14.))
+        .line_height(relative(crate::LINE))
+        .text_color(p.text)
+        .hover(move |style| style.bg(hover))
+        .focus_visible(move |style| style.shadow(vec![around]))
+        .child(icon("settings", 18., p.text_secondary));
+    if compact {
+        let tip = crate::tooltip::tip(p, "Settings", key);
+        return entry.justify_center().tooltip(tip);
+    }
+    entry
+        .justify_start()
+        .child(div().flex_1().min_w_0().truncate().child("Settings"))
+        .when(!key.is_empty(), |entry| entry.child(kbd(p, &key)))
 }
 
 /// The accent, picked from `options`: each a value, its name and its colour.

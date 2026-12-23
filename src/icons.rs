@@ -16,6 +16,8 @@ pub fn icon_asset(path: &str) -> Option<&'static [u8]> {
     }
     icons!(
         "alert",
+        "bell",
+        "info",
         "key-backspace",
         "key-command",
         "key-delete",
@@ -27,6 +29,10 @@ pub fn icon_asset(path: &str) -> Option<&'static [u8]> {
         "key-shift",
         "key-tab",
         "key-up",
+        "keyboard",
+        "settings",
+        "sliders-horizontal",
+        "sun",
         "up"
     )
 }

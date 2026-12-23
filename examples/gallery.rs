@@ -274,6 +274,10 @@ impl Render for Gallery {
                     .w(dp(280.))
                     .gap(dp(20.))
                     .child(self.list())
+                    .child(
+                        widgets::sidebar_footer(p)
+                            .child(widgets::settings_entry(p, "Ctrl+,", false)),
+                    )
                     .child(self.feedback())
                     .child(glide::slot::<usize>("demo", 1, card)),
             )

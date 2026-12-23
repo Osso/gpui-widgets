@@ -54,7 +54,7 @@ Metal tones are worked out from the palette. Tests hold these rules for amber an
 
 ## Settings
 
-Every app shows the same settings: `SettingsPanel` (pages beside their content, above it in a narrow window), `highlight_row`, `interface_size_row` and `ShortcutsPage`. The app keeps and applies the highlight and the size, and adds its own rows (`group`, `row`) and pages.
+Every app shows the same settings: `sidebar_footer` with `settings_entry` at the bottom of the sidebar, then `SettingsPanel` over the whole window (pages beside their content, above it in a narrow window), `highlight_row`, `interface_size_row` and `ShortcutsPage`. The app keeps and applies the highlight and the size, and adds its own rows (`group`, `row`) and pages.
 
 ```rust
 gpui_widgets::input::bind_keys(cx);
@@ -71,7 +71,9 @@ Shortcuts::new(vec![Shortcut {
 ```
 
 - `install` binds the keys, so remove the app's own `KeyBinding`s for those actions. It leaves all other bindings alone; bind those first.
-- A settings view beside a sidebar gives `SettingsPanel` its own `.width(..)`, so that a narrow one puts the pages above the content.
+- Settings replace everything in the main window, the sidebar too: no card, no second window. `.done(..)` closes them, and so do Escape and the key that opened them.
+- `SettingsPage::new` takes the page's icon by name; its documentation lists those of the common pages. The library has these and "settings": answer with `icon_asset(path)` in the app's `AssetSource`.
+- Only settings in part of a window (the browser's tab) give `SettingsPanel` a `.width(..)`.
 - Show keys with `shortcuts::hint("lock", cx)`, never as fixed text.
 - `install` returns an error that names the saved entries it left out, or the file it could not read; show it. Everything else is bound, and an unreadable file is never written over.
 - An app that keeps the changes with its other settings calls `.install_with(changes, save, cx)`. A change that `save` cannot store is not made. When that file is edited outside the app, call `shortcuts::replace(changes, cx)`.

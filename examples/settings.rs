@@ -7,8 +7,8 @@ use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::*;
 use gpui_widgets::shortcuts::{FixedKey, Shortcut, Shortcuts};
 use gpui_widgets::{
-    Button, Highlight, INTERFACE_SIZES, Palette, SettingsPage, SettingsPanel, ShortcutsPage,
-    Switch, group, highlight_row, interface_size_row, row,
+    Highlight, INTERFACE_SIZES, Palette, SettingsPage, SettingsPanel, ShortcutsPage, Switch, group,
+    highlight_row, interface_size_row, row,
 };
 
 actions!(settings_example, [Lock, Search, CopyPassword, Archive]);
@@ -64,9 +64,9 @@ impl Render for Settings {
         let p = Palette::of(cx);
         let view = cx.entity();
         let pages = vec![
-            SettingsPage::new(Page::General, "General"),
-            SettingsPage::new(Page::Appearance, "Appearance"),
-            SettingsPage::new(Page::Shortcuts, "Shortcuts"),
+            SettingsPage::new(Page::General, "General", "sliders-horizontal"),
+            SettingsPage::new(Page::Appearance, "Appearance", "sun"),
+            SettingsPage::new(Page::Shortcuts, "Shortcuts", "keyboard"),
         ];
         let content = match self.page {
             Page::General => self.general(&p),
@@ -85,7 +85,7 @@ impl Render for Settings {
             .font_family("DM Sans")
             .child(
                 SettingsPanel::new(pages, self.page, pick)
-                    .trailing(Button::new("done").label("Done"))
+                    .done(|_, _, _| {})
                     .child(content),
             )
     }

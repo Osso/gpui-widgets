@@ -45,6 +45,7 @@ pub use metal::{Look, Metal, Tone, key_fill};
 pub use palette::Palette;
 pub use settings::{
     Highlight, INTERFACE_SIZES, SettingsPage, SettingsPanel, highlight_row, interface_size_row,
+    settings_entry, sidebar_footer,
 };
 pub use shortcuts_page::ShortcutsPage;
 pub use text::{kbd, meta, mono, overline, pill};
