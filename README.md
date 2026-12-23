@@ -56,6 +56,9 @@ Metal tones are worked out from the palette. Tests hold these rules for amber an
 
 Every place an app's sidebar goes to is a `nav_row`: the icon, the name, the key and the selected look are the same in every app and in the settings' list of pages. `list_row` is for rows of content: messages, files, hosts.
 
+- Embed the icons you name with `gpui_kit::assets::icon_assets!`: the default `Assets` has only some of the Lucide set, and a missing icon is blank without an error.
+- Give the sidebar its padding and gaps in `gpui_widgets::dp`, so that the rows line up with the Settings row.
+
 ## Settings
 
 Every app shows the same settings: `sidebar_footer` with `settings_entry` at the bottom of the sidebar, then `SettingsPanel` over the whole window (pages beside their content, above it in a narrow window), `highlight_row`, `interface_size_row` and `ShortcutsPage`. The app keeps and applies the highlight and the size, and adds its own rows (`group`, `row`) and pages.
