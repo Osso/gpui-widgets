@@ -13,6 +13,18 @@ use gpui_widgets::{
 
 actions!(settings_example, [Lock, Search, CopyPassword, Archive]);
 
+struct Icons;
+
+impl AssetSource for Icons {
+    fn load(&self, path: &str) -> anyhow::Result<Option<std::borrow::Cow<'static, [u8]>>> {
+        Ok(gpui_widgets::icon_asset(path).map(Into::into))
+    }
+
+    fn list(&self, _: &str) -> anyhow::Result<Vec<SharedString>> {
+        Ok(Vec::new())
+    }
+}
+
 #[derive(Clone, Copy, PartialEq)]
 enum Page {
     General,
@@ -213,7 +225,7 @@ fn main() -> anyhow::Result<()> {
     let text = Arc::new(gpui_renderer_wgpu::CosmicTextSystem::new("DM Sans"));
     let mut cx = HeadlessAppContext::with_platform(
         text,
-        Arc::new(gpui_kit::assets::Assets),
+        Arc::new(Icons),
         gpui_kit::platform::current_headless_renderer,
     );
     cx.update(|cx| {
