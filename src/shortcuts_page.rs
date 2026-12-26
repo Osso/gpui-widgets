@@ -316,7 +316,7 @@ impl ShortcutsPage {
         }
         if groups.is_empty() {
             let nothing = div()
-                .p(dp(20.))
+                .py(dp(20.))
                 .child(meta("No shortcut by that name", p.text_muted));
             return vec![group(p, None, vec![nothing.into_any_element()])];
         }
@@ -499,7 +499,6 @@ fn entry(label: SharedString) -> Div {
         .items_center()
         .gap(dp(8.))
         .min_h(dp(46.))
-        .px(dp(16.))
         .py(dp(8.))
         .child(div().flex_1().min_w_0().text_size(dp(14.)).child(label))
 }
@@ -515,10 +514,7 @@ fn key_caps(p: &Palette, keys: &[String]) -> Div {
 
 fn refusal(p: &Palette, why: &SharedString) -> Div {
     let color = crate::readable(p.danger, p.raised);
-    div()
-        .px(dp(16.))
-        .pb(dp(10.))
-        .child(meta(why.clone(), color))
+    div().pb(dp(10.)).child(meta(why.clone(), color))
 }
 
 fn question_band(
@@ -531,7 +527,6 @@ fn question_band(
         .flex()
         .items_center()
         .gap(dp(8.))
-        .mx(dp(8.))
         .mb(dp(8.))
         .px(dp(8.))
         .py(dp(8.))

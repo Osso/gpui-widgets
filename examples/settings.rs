@@ -66,8 +66,64 @@ impl Settings {
     }
 
     fn general(&self, p: &Palette) -> AnyElement {
-        let switch = Switch::new("login").palette(p).checked(true);
-        group(p, None, vec![row(p, "Open at login", "", switch)])
+        let switch = |id: &'static str, on| Switch::new(id).palette(p).checked(on);
+        let field = |text: &'static str| {
+            use gpui_widgets::Metal as _;
+            div()
+                .w(px(240.))
+                .h(px(34.))
+                .px_3()
+                .flex()
+                .items_center()
+                .rounded_md()
+                .well(p, false)
+                .child(text)
+        };
+        div()
+            .flex()
+            .flex_col()
+            .gap_6()
+            .child(group(
+                p,
+                Some("Applications"),
+                vec![row(
+                    p,
+                    "Sort by most used",
+                    "Show the applications used most first when the search is empty.",
+                    switch("a", true),
+                )],
+            ))
+            .child(group(
+                p,
+                Some("Launching"),
+                vec![
+                    row(
+                        p,
+                        "Terminal command",
+                        "Starts a terminal application, for example xterm -e.",
+                        field("kitty -e"),
+                    ),
+                    row(
+                        p,
+                        "Use app2unit",
+                        "Start applications through app2unit.",
+                        switch("b", false),
+                    ),
+                    row(
+                        p,
+                        "Use custom launch prefix",
+                        "Start applications with the command below.",
+                        switch("c", false),
+                    ),
+                    row(
+                        p,
+                        "Custom launch prefix",
+                        "The command that starts each application.",
+                        field(""),
+                    ),
+                ],
+            ))
+            .into_any_element()
     }
 }
 
@@ -211,6 +267,8 @@ fn draw(
         })
     };
     shoot(cx, "-appearance")?;
+    click(cx, ("settings-page", 0_usize).into())?;
+    shoot(cx, "-general")?;
     click(cx, ("settings-page", 2_usize).into())?;
     shoot(cx, "-shortcuts")?;
     click(cx, ("copy", 0_usize).into())?;

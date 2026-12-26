@@ -1,6 +1,7 @@
-use crate::{Metal as _, Palette, dp, meta, overline};
+use crate::{Palette, dp, meta, overline};
 use gpui_kit::{AnyElement, FontWeight, div, prelude::*};
-/// A group of rows on a card.
+/// A flat group of rows: a line under the title and between the rows, no box. Rows have no
+/// side padding, so their text is in line with the title.
 pub fn group(t: &Palette, title: Option<&str>, rows: Vec<AnyElement>) -> AnyElement {
     let count = rows.len();
     let rows = rows
@@ -24,13 +25,13 @@ pub fn group_divided(t: &Palette, title: Option<&str>, rows: Vec<AnyElement>) ->
         .flex()
         .flex_col()
         .gap(dp(8.))
-        .children(title.map(|title| div().pl(dp(4.)).child(overline(t, title.to_uppercase()))))
+        .children(title.map(|title| overline(t, title.to_uppercase())))
         .child(
             div()
                 .flex()
                 .flex_col()
-                .rounded(dp(14.))
-                .plate(t)
+                .border_t_1()
+                .border_color(t.border)
                 .children(rows),
         )
         .into_any_element()
@@ -72,9 +73,8 @@ pub fn row_with(
         .items_center()
         .gap_x(dp(16.))
         .gap_y(dp(10.))
-        // One height for every row of a card, whatever its control.
+        // One height for every row of a group, whatever its control.
         .min_h(dp(48.))
-        .px(dp(16.))
         .py(dp(10.))
         .child(
             div()

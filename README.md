@@ -61,7 +61,7 @@ Every place an app's sidebar goes to is a `nav_row`: the icon, the name and the 
 
 ## Settings
 
-Every app shows the same settings: `sidebar_footer` with `settings_entry` at the bottom of the sidebar, then `SettingsPanel` over the whole window (pages beside their content, above it in a narrow window), `highlight_row`, `interface_size_row` and `ShortcutsPage`. The app keeps and applies the highlight and the size, and adds its own rows (`group`, `row`) and pages.
+Every app shows the same settings: `sidebar_footer` with `settings_entry` at the bottom of the sidebar, then `SettingsPanel` over the whole window (pages beside their content, above it in a narrow window), `highlight_row`, `interface_size_row` and `ShortcutsPage`. The app keeps and applies the highlight and the size, and adds its own rows (`group`, `row`) and pages. Groups are flat: thin lines, no box, and no side padding, so a row of your own must not set one.
 
 ```rust
 gpui_widgets::input::bind_keys(cx);
