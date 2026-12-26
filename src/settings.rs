@@ -220,7 +220,9 @@ impl<T: Copy + PartialEq + 'static> RenderOnce for SettingsPanel<T> {
 }
 
 fn page_button<T>(p: &Palette, index: usize, page: SettingsPage<T>, on: bool) -> BaseButton {
+    // The user keeps these names in the normal text colour, also when the page is not open.
     nav_row(("settings-page", index), p, page.label, &page.icon, on)
+        .text_color(p.text)
         .role(Role::Tab)
         .when_some(page.focus, |button, focus| button.track_focus(&focus))
         .children(page.trailing)
