@@ -246,6 +246,10 @@ pub fn nav_row(
 /// The size of the icon of a [`nav_row`].
 pub const NAV_ICON: f32 = 16.;
 
+/// The side padding of a [`nav_look`] row. With its border of 1, the content starts at 10, in
+/// line with a section title there. A row further in has `.pl(dp(NAV_PAD + indent))`.
+pub const NAV_PAD: f32 = 9.;
+
 /// The look of a [`nav_row`] for a row of the app's own: one that is dragged or dropped on,
 /// starts further in (`.pl(..)` after this), or shows a picture or a coloured icon. Its
 /// children are the picture or icon ([`NAV_ICON`]), a [`nav_label`] and a [`nav_count`].
@@ -260,7 +264,7 @@ pub fn nav_look<E: Styled + InteractiveElement + FluentBuilder>(
         .items_center()
         .gap(dp(10.))
         .h(dp(30.))
-        .px(dp(10.))
+        .px(dp(NAV_PAD))
         .rounded(dp(8.))
         .border_1()
         .border_color(gpui_kit::transparent_black())
