@@ -89,6 +89,30 @@ Shortcuts::new(vec![Shortcut {
 - A key the user picks that types something does not run in text fields. If the app has text fields of its own, name their key contexts with `.inputs(..)`.
 - `cargo run --example settings -- <directory>` draws the pages.
 
+## When a widget changes
+
+An app gets a change when it raises its pin, so the tests here do not show what breaks there. A new size moves everything below it, and an app's test may click at a fixed place. Before you send a new revision to the apps:
+
+1. Run `cargo test --test settings --test behaviour` and look at the gallery and settings pictures.
+2. Find who uses the widget: `rg -l '\bnav_row\b' ../../desktop-apps ../../system/portal-rs/dialog -g '*.rs'`. A checkout can be behind its remote (Pi Desktop and File Manager are released from another machine), so pull first. Every app below but the portal dialog draws `SettingsPanel`, which uses `nav_row`, `group` and `row`.
+3. When the app raises its pin, run its tests from this table and look at the pictures they draw.
+
+| App | Sidebar | Tests |
+|---|---|---|
+| browser | its own, no `nav_row` | `scripts/settings_check.py`, `scripts/config_check.py` |
+| email-client | `nav_look` | `cargo test offscreen_main_and_every_settings_page`, `cargo test sidebar` |
+| enpass | `settings_entry` | `cargo test settings`, `cargo test sidebar` |
+| file-manager | `nav_look` | `cargo test render_tests` |
+| osso-shell (shell-settings) | none | `tests/settings-app.sh` |
+| phone | `nav_row` | `cargo test --bin phone-gui inbox_behavior` |
+| pi-desktop | `nav_row` | `cargo test sidebar`, `cargo test settings` |
+| portal-rs (dialog) | none; `list_row`, `segmented`, `Switch`, `TextInput` | `cargo test` in `dialog` |
+| release-manager-desktop | `nav_row` | `cargo test render_monitor` |
+| syncthing-app | `nav_row` | `cargo test pages_render_in_both_sizes` |
+| youtube-music | `nav_row`, `nav_look` | `cargo test offscreen`, and `bin/test-native` for the tests that click at fixed places (`app::native_tests::keyboard::focus_return::overlays_return_focus_to_their_opener`, `app::native_tests::layout::listen_again_shelf_header_avatar_pins_and_sidebar_active_highlight`) |
+
+Add an app here when it starts to use the library.
+
 ## Look at it
 
 ```sh
