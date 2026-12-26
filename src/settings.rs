@@ -220,7 +220,7 @@ impl<T: Copy + PartialEq + 'static> RenderOnce for SettingsPanel<T> {
 }
 
 fn page_button<T>(p: &Palette, index: usize, page: SettingsPage<T>, on: bool) -> BaseButton {
-    nav_row(("settings-page", index), p, page.label, &page.icon, "", on)
+    nav_row(("settings-page", index), p, page.label, &page.icon, on)
         .role(Role::Tab)
         .when_some(page.focus, |button, focus| button.track_focus(&focus))
         .children(page.trailing)
@@ -239,23 +239,18 @@ pub fn sidebar_footer(p: &Palette) -> Div {
         .border_color(p.border)
 }
 
-/// `label` ("Settings") and its `key`, the same row in every app's [`sidebar_footer`]. The app
+/// `label` ("Settings"), the same row in every app's [`sidebar_footer`]. The app
 /// adds `on_click`. `compact` leaves the icon, for a sidebar of icons.
-pub fn settings_entry(
-    p: &Palette,
-    label: impl Into<SharedString>,
-    key: impl Into<SharedString>,
-    compact: bool,
-) -> BaseButton {
-    let (id, label, key) = ("sidebar-settings", label.into(), key.into());
+pub fn settings_entry(p: &Palette, label: impl Into<SharedString>, compact: bool) -> BaseButton {
+    let (id, label) = ("sidebar-settings", label.into());
     if compact {
-        let tip = crate::tooltip::tip(p, label.clone(), key);
+        let tip = crate::tooltip::tip(p, label.clone(), "");
         return nav_frame(id, p, label, false)
             .justify_center()
             .child(icon("settings", 18., p.text_secondary))
             .tooltip(tip);
     }
-    nav_row(id, p, label, "settings", key, false)
+    nav_row(id, p, label, "settings", false)
 }
 
 /// The accent, picked from `options`: each a value, its name and its colour.

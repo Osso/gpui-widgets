@@ -614,7 +614,7 @@ impl Render for Covered {
                 .into_any_element()
         } else {
             sidebar_footer(&p)
-                .child(settings_entry(&p, "Settings", "Ctrl+,", false).on_click(toggle))
+                .child(settings_entry(&p, "Settings", false).on_click(toggle))
                 .into_any_element()
         })
     }

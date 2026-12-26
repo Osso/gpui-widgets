@@ -222,17 +222,16 @@ pub fn list_row(
         .when(!selected, |row| row.hover(move |style| style.bg(hover)))
 }
 
-/// A place to go to, in an app's sidebar or in the settings: its icon, its name and, unless
-/// it is empty, its key. `on` is the place shown. The app adds `on_click`.
+/// A place to go to, in an app's sidebar or in the settings: its icon and its name.
+/// `on` is the place shown. The app adds `on_click`.
 pub fn nav_row(
     id: impl Into<ElementId>,
     p: &Palette,
     label: impl Into<SharedString>,
     icon: &str,
-    key: impl Into<SharedString>,
     on: bool,
 ) -> BaseButton {
-    let (label, key) = (label.into(), key.into());
+    let label = label.into();
     let tint = if on {
         p.accent_text()
     } else {
@@ -242,7 +241,6 @@ pub fn nav_row(
         .justify_start()
         .child(crate::icon(icon, 18., tint))
         .child(div().flex_1().min_w_0().truncate().child(label))
-        .when(!key.is_empty(), |row| row.child(crate::kbd(p, &key)))
 }
 
 /// A [`nav_row`] without its content.
