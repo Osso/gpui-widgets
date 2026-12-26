@@ -247,7 +247,7 @@ pub fn settings_entry(p: &Palette, label: impl Into<SharedString>, compact: bool
         let tip = crate::tooltip::tip(p, label.clone(), "");
         return nav_frame(id, p, label, false)
             .justify_center()
-            .child(icon("settings", 18., p.text_secondary))
+            .child(icon("settings", crate::NAV_ICON, p.text_secondary))
             .tooltip(tip);
     }
     nav_row(id, p, label, "settings", false)

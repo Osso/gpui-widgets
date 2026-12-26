@@ -244,8 +244,8 @@ fn settings_say_which_page_and_highlight_are_picked(cx: &mut TestAppContext) {
         let p = Palette::of(cx);
         let options = [(0, "System".into(), p.accent), (1, "Blue".into(), p.accent)];
         let pages = vec![
-            SettingsPage::new(0, "Appearance"),
-            SettingsPage::new(1, "Shortcuts"),
+            SettingsPage::new(0, "Appearance", "sun"),
+            SettingsPage::new(1, "Shortcuts", "keyboard"),
         ];
         SettingsPanel::new(pages, 0, |_, _, _| {})
             .child(highlight_row(&p, "", options, 1, |_, _, _| {}))

@@ -41,7 +41,9 @@ pub mod tooltip;
 pub use button::{Button, Size, button};
 pub use color::{contrast, mix, readable};
 pub(crate) use controls::nav_frame;
-pub use controls::{Switch, list_row, nav_row, segmented, segmented_width};
+pub use controls::{
+    NAV_ICON, Switch, list_row, nav_count, nav_label, nav_look, nav_row, segmented, segmented_width,
+};
 pub use metal::{Look, Metal, Tone, key_fill};
 pub use palette::Palette;
 pub use settings::{

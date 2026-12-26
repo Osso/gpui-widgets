@@ -3,11 +3,11 @@
 use std::rc::Rc;
 
 use gpui_kit::base::{Button as BaseButton, Switch as BaseSwitch};
-use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::{
-    App, ClickEvent, Div, ElementId, FontWeight, InteractiveElement as _, IntoElement,
+    AnyElement, App, ClickEvent, Div, ElementId, FontWeight, InteractiveElement, IntoElement,
     ParentElement as _, RenderOnce, Role, SharedString, Stateful, StatefulInteractiveElement as _,
-    Styled as _, Window, black, div, px, rgb,
+    Styled, Window, black, div, px, rgb,
 };
 
 use crate::metal::ring;
@@ -223,7 +223,7 @@ pub fn list_row(
 }
 
 /// A place to go to, in an app's sidebar or in the settings: its icon and its name.
-/// `on` is the place shown. The app adds `on_click`.
+/// `on` is the place shown. The app adds `on_click`, and a [`nav_count`] as the last child.
 pub fn nav_row(
     id: impl Into<ElementId>,
     p: &Palette,
@@ -239,8 +239,58 @@ pub fn nav_row(
     };
     nav_frame(id, p, label.clone(), on)
         .justify_start()
-        .child(crate::icon(icon, 18., tint))
-        .child(div().flex_1().min_w_0().truncate().child(label))
+        .child(crate::icon(icon, NAV_ICON, tint))
+        .child(nav_label(label, None))
+}
+
+/// The size of the icon of a [`nav_row`].
+pub const NAV_ICON: f32 = 16.;
+
+/// The look of a [`nav_row`] for a row of the app's own: one that is dragged or dropped on,
+/// starts further in (`.pl(..)` after this), or shows a picture or a coloured icon. Its
+/// children are the picture or icon ([`NAV_ICON`]), a [`nav_label`] and a [`nav_count`].
+pub fn nav_look<E: Styled + InteractiveElement + FluentBuilder>(
+    row: E,
+    p: &Palette,
+    on: bool,
+) -> E {
+    let hover = p.hover;
+    row.flex()
+        .flex_none()
+        .items_center()
+        .gap(dp(10.))
+        .h(dp(30.))
+        .px(dp(10.))
+        .rounded(dp(8.))
+        .border_1()
+        .border_color(gpui_kit::transparent_black())
+        .text_size(dp(13.))
+        // The base button's own line is only as tall as the text, and the label is clipped to it.
+        .line_height(gpui_kit::relative(crate::LINE))
+        .text_color(if on { p.text } else { p.text_secondary })
+        .when(on, |row| {
+            row.selected_bar(p).font_weight(FontWeight::MEDIUM)
+        })
+        .when(!on, |row| row.hover(move |style| style.bg(hover)))
+}
+
+/// The name in a [`nav_look`] row, cut with … when it is long, and `after` just after its
+/// words (an arrow that folds the rows under it).
+pub fn nav_label(label: impl Into<SharedString>, after: Option<AnyElement>) -> Div {
+    div()
+        .flex_1()
+        .min_w_0()
+        .flex()
+        .items_center()
+        .gap(dp(4.))
+        .child(div().min_w_0().truncate().child(label.into()))
+        .children(after)
+}
+
+/// How many wait in a place, at the end of its row.
+pub fn nav_count(p: &Palette, count: impl Into<SharedString>, on: bool) -> Div {
+    let color = if on { p.accent_text() } else { p.text_muted };
+    crate::mono(p, count, color)
 }
 
 /// A [`nav_row`] without its content.
@@ -250,27 +300,10 @@ pub(crate) fn nav_frame(
     label: SharedString,
     on: bool,
 ) -> BaseButton {
-    let (hover, around) = (p.hover, p.accent);
-    BaseButton::new(id)
+    let around = p.accent;
+    let button = BaseButton::new(id)
         .accessibility_label(label)
         .selected(on)
-        .aria_selected(on)
-        .flex()
-        .flex_none()
-        .items_center()
-        .gap(dp(10.))
-        .h(dp(34.))
-        .px(dp(10.))
-        .rounded(dp(6.))
-        .border_1()
-        .border_color(gpui_kit::transparent_black())
-        .text_size(dp(14.))
-        // The base button's own line is only as tall as the text, and the label is clipped to it.
-        .line_height(gpui_kit::relative(crate::LINE))
-        .text_color(p.text)
-        .when(on, |row| {
-            row.selected_bar(p).font_weight(FontWeight::MEDIUM)
-        })
-        .when(!on, |row| row.hover(move |style| style.bg(hover)))
-        .focus_visible(move |style| style.border_color(around))
+        .aria_selected(on);
+    nav_look(button, p, on).focus_visible(move |style| style.border_color(around))
 }
