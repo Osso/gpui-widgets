@@ -377,7 +377,7 @@ impl ShortcutsPage {
             .clone()
             .map(|scroll| reveal_when_focused(focus.clone(), scroll, self.revealed.clone()));
         let recording = self.recording.as_ref().filter(|r| r.id == id);
-        let (around, bright) = (ring(p), p.accent);
+        let (around, bright) = (ring(p), p.accent_mark());
         let content = match recording.map(|recording| &recording.first) {
             Some(Some(first)) => kbd(p, &glyph(first)),
             Some(None) => meta("Press a key…", p.text).px(dp(4.)),

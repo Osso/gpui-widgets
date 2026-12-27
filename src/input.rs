@@ -979,7 +979,7 @@ impl Element for TextElement {
                         point(left + cursor_pos, bounds.top()),
                         size(px(2.), bounds.bottom() - bounds.top()),
                     ),
-                    palette.accent,
+                    palette.accent_mark(),
                 )),
             )
         } else {

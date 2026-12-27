@@ -168,7 +168,7 @@ const SEGMENT_PADDING: f32 = 12.;
 const SEGMENT_TEXT: f32 = 13.;
 
 fn segment(id: ElementId, p: &Palette, label: SharedString, on: bool) -> BaseButton {
-    let (hover, around) = (p.hover, p.accent);
+    let (hover, around) = (p.hover, p.accent_mark());
     let pressed = p.clone();
     BaseButton::new(id)
         .role(Role::RadioButton)
@@ -304,7 +304,7 @@ pub(crate) fn nav_frame(
     label: SharedString,
     on: bool,
 ) -> BaseButton {
-    let around = p.accent;
+    let around = p.accent_mark();
     let button = BaseButton::new(id)
         .accessibility_label(label)
         .selected(on)

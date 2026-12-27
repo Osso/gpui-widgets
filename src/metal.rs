@@ -51,7 +51,7 @@ pub trait Metal: Styled + Sized {
     /// accent. No band around it: a message box has the focus nearly all the time.
     fn well(self, p: &Palette, focused: bool) -> Self {
         let border = if focused {
-            mix(p.sunken, p.accent, 0.75)
+            mix(p.sunken, p.accent_mark(), 0.75)
         } else {
             black().opacity(if p.dark { 0.4 } else { 0.14 })
         };
@@ -197,7 +197,8 @@ pub(crate) fn plate_ends(p: &Palette) -> (Hsla, Hsla) {
 /// The keyboard focus ring, for something filled: a shadow is painted under the whole element,
 /// so it would show through a clear one. That gets an accent border.
 pub(crate) fn ring(p: &Palette) -> BoxShadow {
-    drop(0., 0., 2., p.accent.opacity(0.6))
+    let strength = if p.dark { 0.6 } else { 1. };
+    drop(0., 0., 2., p.accent_mark().opacity(strength))
 }
 
 fn key_shadows(p: &Palette, look: Look) -> Vec<BoxShadow> {
@@ -312,6 +313,17 @@ mod tests {
         }
         let blue = palette(false, 0x366ffb, 0xffffff);
         assert_eq!(key_text(&blue, Tone::Accent), white());
+    }
+
+    #[test]
+    fn focus_marks_stand_out_on_a_light_page_and_keep_the_accent_on_a_dark_one() {
+        let orange = palette(false, 0xff8f40, 0xf8f9fa);
+        for page in [orange.raised, orange.sunken] {
+            assert!(contrast(ring(&orange).color, page) >= 3.);
+            assert!(contrast(orange.accent_mark(), page) >= 3.);
+        }
+        let amber = palette(true, 0xe6b450, 0x0b0e14);
+        assert_eq!(amber.accent_mark(), amber.accent);
     }
 
     #[test]

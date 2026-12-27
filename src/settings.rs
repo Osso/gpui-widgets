@@ -284,7 +284,7 @@ pub fn highlight_row<T: Copy + PartialEq + 'static>(
 }
 
 fn swatch(p: &Palette, index: usize, label: SharedString, color: Hsla, on: bool) -> BaseButton {
-    let (hover, around) = (p.hover, p.accent);
+    let (hover, around) = (p.hover, p.accent_mark());
     BaseButton::new(("highlight", index))
         .role(Role::RadioButton)
         .accessibility_label(label.clone())

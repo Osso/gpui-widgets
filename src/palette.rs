@@ -55,6 +55,16 @@ impl Palette {
         readable(self.accent, hardest)
     }
 
+    /// The accent as a focus border, a text cursor or another thin mark. On a light page the
+    /// plain accent can be too pale for one (Ayu Light's orange); on a dark page it is not.
+    pub fn accent_mark(&self) -> Hsla {
+        if self.dark {
+            self.accent
+        } else {
+            self.accent_text()
+        }
+    }
+
     #[cfg(feature = "component")]
     fn from_theme(cx: &App) -> Self {
         use gpui_kit::component::ActiveTheme as _;
