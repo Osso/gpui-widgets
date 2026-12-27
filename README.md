@@ -24,7 +24,7 @@ div()
 
 `Palette::of(cx)` reads gpui-component's theme, so the accent, dark and light follow the app. An app without gpui-component (`default-features = false`) builds a `Palette` and calls `palette.install(cx)` whenever its colours change. A widget on a surface with other colours takes `.palette(&p)`.
 
-Metal tones are worked out from the palette. Tests hold these rules for amber and blue, dark and light: words on the accent are at least as readable as on the flat accent (up to 4.5:1), and small accent text (`Palette::accent_text`) is readable on a card.
+Metal tones are worked out from the palette. Tests hold these rules for amber and blue, dark and light: words on the accent are at least as readable as on the flat accent (up to 4.5:1), and small accent text (`Palette::accent_text`) is readable on a card, and a state color passed through `Palette::text_on_selected_bar` is readable on a selected row.
 
 ## Rules for apps
 

@@ -106,13 +106,10 @@ pub trait Metal: Styled + Sized {
 
     /// The selected row of a list: a raised bar tinted with the accent.
     fn selected_bar(self, p: &Palette) -> Self {
-        let (top, bottom) = plate_ends(p);
+        let (top, bottom) = selected_ends(p);
         self.border_1()
             .border_color(edge(p))
-            .bg(vertical(
-                top.blend(p.accent.opacity(0.28)),
-                bottom.blend(p.accent.opacity(0.2)),
-            ))
+            .bg(vertical(top, bottom))
             .shadow(vec![
                 drop(
                     1.,
@@ -192,6 +189,14 @@ pub(crate) fn plate_ends(p: &Palette) -> (Hsla, Hsla) {
     } else {
         (mix(p.raised, white(), 0.8), mix(p.raised, black(), 0.03))
     }
+}
+
+pub(crate) fn selected_ends(p: &Palette) -> (Hsla, Hsla) {
+    let (top, bottom) = plate_ends(p);
+    (
+        top.blend(p.accent.opacity(0.28)),
+        bottom.blend(p.accent.opacity(0.2)),
+    )
 }
 
 /// The keyboard focus ring, for something filled: a shadow is painted under the whole element,
@@ -343,6 +348,22 @@ mod tests {
             let (top, bottom) = plate_ends(&p);
             for end in [top, bottom] {
                 assert!(contrast(p.accent_text(), end) >= 4.4, "dark={}", p.dark);
+            }
+        }
+    }
+
+    #[test]
+    fn state_colors_are_readable_on_a_selected_bar() {
+        for p in palettes() {
+            let (top, bottom) = selected_ends(&p);
+            let green = gpui_kit::rgb(0x00843a).into();
+            let bright_green = gpui_kit::rgb(0x00c878).into();
+            for color in [p.danger, p.accent, green, bright_green] {
+                let text = p.text_on_selected_bar(color);
+                for end in [top, bottom] {
+                    let ratio = contrast(text, end);
+                    assert!(ratio >= 4.4, "{ratio} dark={}", p.dark);
+                }
             }
         }
     }
