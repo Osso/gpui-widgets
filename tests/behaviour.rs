@@ -157,7 +157,7 @@ fn an_option_says_whether_it_is_on_and_answers_a_click(cx: &mut TestAppContext) 
             let option = gpui_kit::base::test_support::find(window, &[], &id.into())
                 .expect("rendered option");
             assert_eq!(option.label(), Some(label), "{id}");
-            assert_eq!(option.toggled(), Some(on.into()), "{id}");
+            assert_eq!(option.checked(), Some(on), "{id}");
         }
     });
 }
