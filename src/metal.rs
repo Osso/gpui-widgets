@@ -4,7 +4,7 @@ use gpui_kit::{
     Background, BoxShadow, Hsla, Styled, black, linear_color_stop, linear_gradient, px, white,
 };
 
-use crate::color::mix;
+use crate::color::{contrast, mix};
 use crate::palette::Palette;
 
 /// What a key is made of.
@@ -145,7 +145,7 @@ pub(crate) fn key_ends(p: &Palette, tone: Tone, level: f32) -> (Hsla, Hsla) {
     let shade =
         |base: Hsla, lift: f32, drop: f32| (mix(base, white(), lift), mix(base, black(), drop));
     match tone {
-        Tone::Accent if p.on_accent.l < 0.5 => {
+        Tone::Accent if accent_label(p).l < 0.5 => {
             shade(p.accent, 0.24 + 0.12 * level, 0.12 - 0.08 * level)
         }
         Tone::Accent => shade(p.accent, 0.08 * level, 0.17 - 0.08 * level),
@@ -164,10 +164,23 @@ pub(crate) fn key_ends(p: &Palette, tone: Tone, level: f32) -> (Hsla, Hsla) {
     }
 }
 
+/// The words on an accent key: `on_accent`, or black or white where the shell's scheme gives
+/// a colour that is hard to read on its own accent, as Ayu Light's white on orange.
+fn accent_label(p: &Palette) -> Hsla {
+    const LARGE_TEXT: f32 = 3.;
+    if contrast(p.on_accent, p.accent) >= LARGE_TEXT {
+        p.on_accent
+    } else if contrast(black(), p.accent) > contrast(white(), p.accent) {
+        black()
+    } else {
+        white()
+    }
+}
+
 /// Words and icons on a key.
 pub(crate) fn key_text(p: &Palette, tone: Tone) -> Hsla {
     match tone {
-        Tone::Accent => p.on_accent,
+        Tone::Accent => accent_label(p),
         Tone::Neutral => p.text,
         Tone::Danger => white(),
     }
@@ -250,7 +263,6 @@ fn inset(down: f32, blur: f32, spread: f32, color: Hsla) -> BoxShadow {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::contrast;
     use gpui_kit::rgb;
 
     fn palette(dark: bool, accent: u32, on_accent: u32) -> Palette {
@@ -289,6 +301,17 @@ mod tests {
             assert!(contrast(p.on_accent, top) >= floor, "{p:?} top");
             assert!(contrast(p.on_accent, bottom) >= floor, "{p:?} bottom");
         }
+    }
+
+    #[test]
+    fn a_label_the_scheme_makes_unreadable_on_its_accent_is_replaced() {
+        let ayu_light = palette(false, 0xff8f40, 0xf8f9fa);
+        let (top, bottom) = key_ends(&ayu_light, Tone::Accent, 0.);
+        for end in [top, bottom] {
+            assert!(contrast(key_text(&ayu_light, Tone::Accent), end) >= 4.5);
+        }
+        let blue = palette(false, 0x366ffb, 0xffffff);
+        assert_eq!(key_text(&blue, Tone::Accent), white());
     }
 
     #[test]

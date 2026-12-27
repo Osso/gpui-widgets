@@ -426,6 +426,7 @@ fn main() -> anyhow::Result<()> {
         ("dark-blue", true, 0x366ffb, 0xffffff),
         ("light-amber", false, 0xe6b450, 0x0b0e14),
         ("light-blue", false, 0x366ffb, 0xffffff),
+        ("light-orange", false, 0xff8f40, 0xf8f9fa),
     ] {
         let path = format!("{directory}/{name}");
         draw(&mut cx, &path, palette(dark, accent, on_accent))?;
