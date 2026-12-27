@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use gpui_kit::{
     App, Bounds, ClipboardItem, Context, CursorStyle, ElementId, ElementInputHandler, Entity,
-    EntityInputHandler, EventEmitter, FocusHandle, Focusable, GlobalElementId, Hsla, KeyBinding,
+    EntityInputHandler, EventEmitter, FocusHandle, Focusable, GlobalElementId, KeyBinding,
     LayoutId, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, PaintQuad, Pixels, Point,
     ShapedLine, SharedString, Style, TextRun, UTF16Selection, UnderlineStyle, Window, actions, div,
     fill, point, prelude::*, px, relative, size,
@@ -159,9 +159,6 @@ pub struct TextInput {
     /// The placeholder in the language shown, for a field that outlives a change of
     /// language (`translated`): looked up as it draws, in place of `placeholder`.
     hint: Option<fn() -> SharedString>,
-    /// Colours for the placeholder, the cursor and the selection.
-    pub muted: Hsla,
-    pub accent: Hsla,
     selected_range: Range<usize>,
     selection_reversed: bool,
     marked_range: Option<Range<usize>>,
@@ -199,14 +196,12 @@ const BLINK: Duration = Duration::from_millis(530);
 const BLINK_PAUSE: Duration = Duration::from_millis(500);
 
 impl TextInput {
-    pub fn new(cx: &mut Context<Self>, placeholder: &str, p: &crate::Palette) -> Self {
+    pub fn new(cx: &mut Context<Self>, placeholder: &str) -> Self {
         Self {
             focus_handle: cx.focus_handle(),
             content: "".into(),
             placeholder: placeholder.to_string().into(),
             hint: None,
-            muted: p.text_muted,
-            accent: p.accent,
             selected_range: 0..0,
             selection_reversed: false,
             marked_range: None,
@@ -328,12 +323,8 @@ impl TextInput {
 
     /// A field whose placeholder is `hint` (a `t!` message) in whichever language is
     /// shown when it draws, so it follows Settings › Language while it stays open.
-    pub fn translated(
-        cx: &mut Context<Self>,
-        hint: fn() -> SharedString,
-        p: &crate::Palette,
-    ) -> Self {
-        let mut input = Self::new(cx, &hint(), p);
+    pub fn translated(cx: &mut Context<Self>, hint: fn() -> SharedString) -> Self {
+        let mut input = Self::new(cx, &hint());
         input.hint = Some(hint);
         input
     }
@@ -898,6 +889,7 @@ impl Element for TextElement {
         window: &mut Window,
         cx: &mut App,
     ) -> Self::PrepaintState {
+        let palette = crate::Palette::of(cx);
         let input = self.input.read(cx);
         let content = input.shown();
         let selected_range = input.shown_offset(input.selected_range.start)
@@ -911,7 +903,7 @@ impl Element for TextElement {
                 input
                     .hint
                     .map_or_else(|| input.placeholder.clone(), |hint| hint()),
-                input.muted,
+                palette.text_muted,
             )
         } else {
             (content, style.color)
@@ -987,7 +979,7 @@ impl Element for TextElement {
                         point(left + cursor_pos, bounds.top()),
                         size(px(2.), bounds.bottom() - bounds.top()),
                     ),
-                    input.accent,
+                    palette.accent,
                 )),
             )
         } else {
@@ -997,7 +989,7 @@ impl Element for TextElement {
                         point(left + line.x_for_index(selected_range.start), bounds.top()),
                         point(left + line.x_for_index(selected_range.end), bounds.bottom()),
                     ),
-                    input.accent.opacity(0.25),
+                    palette.accent.opacity(0.25),
                 )),
                 None,
             )
@@ -1711,7 +1703,7 @@ mod tests {
         let mut app = gpui_kit::TestAppContext::single();
         app.update(gpui_kit::init);
         let (input, cx) = app.add_window_view(|_, cx| {
-            let mut input = TextInput::new(cx, "Paste your API key", &crate::Palette::of(cx));
+            let mut input = TextInput::new(cx, "Paste your API key");
             input.set_secret(true);
             input
         });

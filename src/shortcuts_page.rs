@@ -65,9 +65,8 @@ pub struct ShortcutsPage {
 
 impl ShortcutsPage {
     pub fn new(cx: &mut Context<Self>) -> Self {
-        let p = Palette::of(cx);
         let search = cx.new(|cx| {
-            let mut input = TextInput::new(cx, "Search shortcuts", &p);
+            let mut input = TextInput::new(cx, "Search shortcuts");
             input.make_tab_stop();
             input.tab_moves_focus();
             input

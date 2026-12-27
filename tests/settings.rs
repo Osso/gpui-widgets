@@ -121,10 +121,9 @@ fn open_with(cx: &mut TestAppContext, install: impl FnOnce(&mut App)) -> TestApp
     let shared = ran.clone();
     let mut host = None;
     let window = cx.open_window(size(px(900.), px(700.)), |window, cx| {
-        let p = Palette::of(cx);
         let view = cx.new(|cx| Host {
             page: cx.new(ShortcutsPage::new),
-            field: cx.new(|cx| TextInput::new(cx, "Note", &p)),
+            field: cx.new(|cx| TextInput::new(cx, "Note")),
             focus: cx.focus_handle(),
             scroll: ScrollHandle::new(),
             height: 600.,

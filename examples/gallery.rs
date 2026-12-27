@@ -314,10 +314,11 @@ fn draw(
     path: &str,
     (palette, background): (Palette, Hsla),
 ) -> anyhow::Result<()> {
+    cx.update(|cx| palette.clone().install(cx));
     let mut fields = None;
     let window = cx.open_window(size(px(1390.), px(575.)), |window, cx| {
         let search = cx.new(|cx| InputState::new(window, cx).placeholder("Search"));
-        let pin = cx.new(|cx| TextInput::new(cx, "Enter PIN", &palette));
+        let pin = cx.new(|cx| TextInput::new(cx, "Enter PIN"));
         fields = Some((pin.focus_handle(cx), search.focus_handle(cx)));
         let mut loading = widgets::LoadingLine::patient(Duration::ZERO);
         loading.update(true);
