@@ -353,6 +353,7 @@ impl RenderOnce for Button {
         let mut button = interactive(face, &p, self.tone, self.ghost)
             .when(on, |button| turned_on(button, &p, self.size))
             .when(disabled, |button| button.opacity(0.45))
+            .when(!disabled, |button| button.cursor_pointer())
             .on_any_mouse_down(|_, window, _| window.prevent_default())
             .when_some(name, |button, name| button.accessibility_label(name))
             .when_some(description, |button, text| button.aria_description(text))

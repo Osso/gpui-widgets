@@ -392,6 +392,7 @@ impl ShortcutsPage {
             .children(reveal)
             .accessibility_label(name)
             .aria_description("Press to record another key")
+            .cursor_pointer()
             .flex()
             .flex_none()
             .items_center()

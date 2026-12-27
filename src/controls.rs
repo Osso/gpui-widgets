@@ -100,6 +100,7 @@ impl RenderOnce for Switch {
             .groove(&p, floor)
             .when(self.checked, |track| track.justify_end())
             .when(self.disabled, |track| track.opacity(0.45))
+            .when(!self.disabled, |track| track.cursor_pointer())
             .focus_visible(move |style| style.shadow(vec![around]))
             .child(knob())
     }
@@ -176,6 +177,7 @@ fn segment(id: ElementId, p: &Palette, label: SharedString, on: bool) -> BaseBut
         .selected(on)
         .aria_toggled(on.into())
         .aria_selected(on)
+        .cursor_pointer()
         .flex()
         .flex_1()
         .items_center()
@@ -259,7 +261,8 @@ pub fn nav_look<E: Styled + InteractiveElement + FluentBuilder>(
     on: bool,
 ) -> E {
     let hover = p.hover;
-    row.flex()
+    row.cursor_pointer()
+        .flex()
         .flex_none()
         .items_center()
         .gap(dp(10.))
