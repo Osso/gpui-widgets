@@ -2,7 +2,7 @@
 
 use gpui_kit::{App, Global, Hsla, SharedString};
 
-use crate::color::readable;
+use crate::color::{contrast, readable};
 use crate::metal::{plate_ends, selected_ends};
 
 /// The colours of one surface. Everything else (metal tones, edges) is worked
@@ -58,7 +58,14 @@ impl Palette {
     /// `color` as small text on a selected row (`Metal::selected_bar`), such as a red state name.
     pub fn text_on_selected_bar(&self, color: Hsla) -> Hsla {
         let (top, bottom) = selected_ends(self);
-        readable(color, if self.dark { top } else { bottom })
+        // The tint can make either end the harder one.
+        let opposite = if self.dark {
+            gpui_kit::white()
+        } else {
+            gpui_kit::black()
+        };
+        let top_is_harder = contrast(opposite, top) < contrast(opposite, bottom);
+        readable(color, if top_is_harder { top } else { bottom })
     }
 
     /// The accent as a focus border, a text cursor or another thin mark. On a light page the

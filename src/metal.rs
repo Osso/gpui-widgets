@@ -362,7 +362,7 @@ mod tests {
                 let text = p.text_on_selected_bar(color);
                 for end in [top, bottom] {
                     let ratio = contrast(text, end);
-                    assert!(ratio >= 4.4, "{ratio} dark={}", p.dark);
+                    assert!(ratio >= 4.5, "{ratio} dark={}", p.dark);
                 }
             }
         }
