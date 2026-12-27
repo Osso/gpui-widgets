@@ -10,7 +10,7 @@ use gpui_kit::{
 use smallvec::SmallVec;
 
 use crate::metal::{key_text, ring};
-use crate::{ButtonKind, Look, Metal as _, OwnPress as _, Palette, Tone, dp, kbd, tooltip};
+use crate::{ButtonKind, Look, Metal as _, OwnPress as _, Palette, Tone, dp, icon, kbd, tooltip};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Size {
@@ -46,6 +46,8 @@ pub struct Button {
     label: Option<SharedString>,
     children: SmallVec<[AnyElement; 1]>,
     caret: bool,
+    /// One of a few choices, on or off (`option`).
+    option: bool,
     tooltip: Option<SharedString>,
     named: bool,
 }
@@ -63,6 +65,7 @@ impl Button {
             label: None,
             children: SmallVec::new(),
             caret: false,
+            option: false,
             tooltip: None,
             named: false,
         }
@@ -166,6 +169,14 @@ impl Button {
     /// Held down: the menu it opens is showing, or its option is on.
     pub fn selected(mut self, selected: bool) -> Self {
         self.base = self.base.selected(selected);
+        self
+    }
+
+    /// A choice that can be on or off, one of a wrapping row of them: tinted with a check mark
+    /// while it is on. For the menu or panel a button opens, use `selected`.
+    pub fn option(mut self, on: bool) -> Self {
+        self.base = self.base.selected(on).aria_toggled(on.into());
+        self.option = true;
         self
     }
 
@@ -305,6 +316,17 @@ fn interactive(base: BaseButton, p: &Palette, tone: Tone, ghost: bool) -> BaseBu
     .focus_visible(move |style| style.key_focused(&focused, tone))
 }
 
+/// The tint and check mark of an option that is on.
+fn turned_on(button: BaseButton, p: &Palette, size: Size) -> BaseButton {
+    let (_, _, text, _) = size.metrics();
+    let (hovered, around) = (p.clone(), p.accent_mark());
+    button
+        .selected_bar(p)
+        .hover(move |style| style.selected_bar(&hovered))
+        .focus_visible(move |style| style.border_color(around))
+        .child(icon("check", text, p.accent_text()))
+}
+
 impl RenderOnce for Button {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let name = self.accessible_name();
@@ -318,10 +340,18 @@ impl RenderOnce for Button {
             None
         };
         let tip = self.tooltip.map(|label| tooltip::tip(&p, label, ""));
+        let on = self.option && held;
         let face = faced(
-            self.base, &p, self.tone, self.ghost, held, self.size, icon_only,
+            self.base,
+            &p,
+            self.tone,
+            self.ghost,
+            held && !on,
+            self.size,
+            icon_only,
         );
         let mut button = interactive(face, &p, self.tone, self.ghost)
+            .when(on, |button| turned_on(button, &p, self.size))
             .when(disabled, |button| button.opacity(0.45))
             .on_any_mouse_down(|_, window, _| window.prevent_default())
             .when_some(name, |button, name| button.accessibility_label(name))

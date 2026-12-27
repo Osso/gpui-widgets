@@ -122,6 +122,15 @@ impl Gallery {
                     .into_any_element(),
                 button("off").label("Off").disabled(true).into_any_element(),
             ]))
+            .child(overline(p, "Options"))
+            .child(row([("date", "Date", true), ("timer", "Timer", false)]
+                .map(|(id, label, on)| {
+                    button(id)
+                        .label(label)
+                        .small()
+                        .option(on)
+                        .into_any_element()
+                })))
             .child(overline(p, "Sizes"))
             .child(row([
                 button("xs").label("XSmall").xsmall().into_any_element(),

@@ -137,6 +137,32 @@ fn button_tracks_hover_and_exposes_expansion(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn an_option_says_whether_it_is_on_and_answers_a_click(cx: &mut TestAppContext) {
+    let (log, cx) = show(cx, |log, _| {
+        let log = log.clone();
+        div()
+            .child(
+                Button::new("date")
+                    .label("Date")
+                    .option(true)
+                    .on_click(move |_, _, _| log.borrow_mut().push("date".into())),
+            )
+            .child(Button::new("timer").label("Timer").option(false))
+            .into_any_element()
+    });
+    click(cx, 12.);
+    assert_eq!(*log.borrow(), ["date"]);
+    cx.update(|window, _| {
+        for (id, label, on) in [("date", "Date", true), ("timer", "Timer", false)] {
+            let option = gpui_kit::base::test_support::find(window, &[], &id.into())
+                .expect("rendered option");
+            assert_eq!(option.label(), Some(label), "{id}");
+            assert_eq!(option.toggled(), Some(on.into()), "{id}");
+        }
+    });
+}
+
+#[gpui_kit::test]
 fn pointer_actions_keep_the_input_focused(cx: &mut TestAppContext) {
     use gpui_kit::{
         Focusable as _,

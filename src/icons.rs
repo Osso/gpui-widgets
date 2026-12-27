@@ -17,6 +17,7 @@ pub fn icon_asset(path: &str) -> Option<&'static [u8]> {
     icons!(
         "alert",
         "bell",
+        "check",
         "info",
         "key-backspace",
         "key-command",
